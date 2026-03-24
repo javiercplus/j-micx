@@ -1,99 +1,105 @@
+# J-micx Development Shell
+#
+# Usage:
+#   nix develop              # Recommended - uses flake
+#   nix-shell                # Requires nixpkgs channel
+#   nix-shell --flake .      # Alternative with flake
+#
+# For the best experience, use: nix develop
+
 { pkgs ? import <nixpkgs> {} }:
 
-# J-micx Development Shell
-# Provides all dependencies for building and running j-micx
+# If nixpkgs is not available, suggest using flakes
+let
+  hasNixpkgs = builtins.pathExists <nixpkgs>;
+in
+if hasNixpkgs then
+  pkgs.mkShell {
+    name = "j-micx-dev";
 
-pkgs.mkShell {
-  name = "j-micx-dev";
+    buildInputs = with pkgs; [
+      # SDL2
+      SDL2
 
-  # Runtime dependencies - same as flake.nix
-  buildInputs = with pkgs; [
-    # SDL2
-    SDL2
+      # OpenGL / GLX
+      libGL
+      libglvnd
+      mesa
+      libdrm
 
-    # OpenGL / GLX
-    libGL
-    libglvnd
-    mesa
-    libdrm
+      # X11 libraries
+      libX11
+      libXext
+      libXrandr
+      libXcursor
+      libXi
+      libXinerama
+      libXxf86vm
+      libxcb
 
-    # X11 libraries
-    libX11
-    libXext
-    libXrandr
-    libXcursor
-    libXi
-    libXinerama
-    libXxf86vm
-    xorg.libxcb
+      # Audio - PulseAudio / PipeWire
+      libpulseaudio
+      pipewire
+      alsa-lib
+      libjack2
 
-    # Audio - PulseAudio / PipeWire for virtual audio devices
-    libpulseaudio
-    pipewire
-    alsa-lib
-    libjack2
+      # System libraries
+      zlib
+      bzip2
 
-    # System libraries
-    zlib
-    bzip2
+      # C/C++ toolchain
+      gcc
+      gdb
+      pkg-config
+      gnumake
+      cmake
 
-    # C/C++ toolchain
-    gcc
-    gdb
-    pkg-config
-    gnumake
-    cmake
+      # Java
+      jdk17
+      maven
 
-    # Java
-    jdk17
-    maven
+      # OpenSSL
+      openssl
 
-    # OpenSSL for keystore
-    openssl
+      # Dev tools
+      git
+      clang-tools
+      cppcheck
+      curl
+      xvfb-run
+    ];
 
-    # Development tools
-    git
-    clang-tools
-    cppcheck
-    curl
+    inputsFrom = [ pkgs.stdenv.cc.cc.lib ];
 
-    # Xvfb for headless testing
-    xorg.xvfb-run
-  ];
+    shellHook = ''
+      export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
+        SDL2 libGL libglvnd mesa libdrm
+        libX11 libXext libXrandr libXcursor libXi libXinerama libXxf86vm
+        libpulseaudio pipewire alsa-lib libjack2
+        zlib bzip2
+      ])}:$LD_LIBRARY_PATH"
+      export PATH="${pkgs.lib.makeBinPath [ pkgs.jdk17 ]}:$PATH"
 
-  # Extra libraries for C++ runtime
-  inputsFrom = [ pkgs.stdenv.cc.cc.lib ];
-
-  shellHook = ''
-    # Set library path for runtime
-    export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
-      SDL2 libGL libglvnd mesa libdrm
-      libX11 libXext libXrandr libXcursor libXi libXinerama libXxf86vm
-      libpulseaudio pipewire alsa-lib libjack2
-      zlib bzip2
-    ])}:$LD_LIBRARY_PATH"
-
-    # Add Java to PATH
-    export PATH="${pkgs.lib.makeBinPath [ pkgs.jdk17 ]}:$PATH"
-
-    echo "=============================================="
-    echo "J-micx Development Environment"
-    echo "=============================================="
-    echo ""
-    echo "Build commands:"
-    echo "  make          - Build the project"
-    echo "  make clean    - Clean build artifacts"
-    echo "  make install  - Install to PREFIX"
-    echo ""
-    echo "Run the application:"
-    echo "  ./bin/j-micx              - Run GUI"
-    echo "  xvfb-run ./bin/j-micx     - Run headless"
-    echo "  java -cp java:java/*.jar HostServer  - Run Java server"
-    echo ""
-    echo "Environment:"
-    echo "  Java: $(java -version 2>&1 | head -1)"
-    echo "  GCC:  $(gcc --version | head -1)"
-    echo "  SDL2: $(pkg-config --modversion sdl2)"
-    echo "=============================================="
-  '';
-}
+      echo "=============================================="
+      echo "J-micx Development Environment"
+      echo "=============================================="
+      echo ""
+      echo "Build:  make && ./bin/j-micx"
+      echo "Headless: xvfb-run ./bin/j-micx"
+      echo "Java Server: java -cp java:java/*.jar HostServer"
+      echo "=============================================="
+    '';
+  }
+else
+  pkgs.mkShell {
+    shellHook = ''
+      echo "Error: nixpkgs not found in NIX_PATH"
+      echo ""
+      echo "Use one of these options:"
+      echo "  1. nix develop                    # Recommended (uses flakes)"
+      echo "  2. nix-shell --flake .            # Alternative with flake"
+      echo "  3. nix-channel --add ... nixpkgs  # Setup channels for classic shell"
+      echo ""
+      exit 1
+    '';
+  }
