@@ -170,10 +170,33 @@ int main(int, char**)
                         std::string url = serverManager.getServerURL();
                         QRCode qr;
                         qr.generate(url);
-                        std::string qrText = qr.render();
                         
-                        // Display QR code with white color for dark background
-                        ImGui::TextColored(ImVec4(1, 1, 1, 1), "%s", qrText.c_str());
+                        // Display QR code module by module
+                        int qrSize = qr.getSize();
+                        float moduleSize = 10.0f;
+                        
+                        // Draw QR code using ImGui drawing
+                        ImDrawList* drawList = ImGui::GetWindowDrawList();
+                        ImVec2 cursorPos = ImGui::GetCursorScreenPos();
+                        
+                        for (int y = 0; y < qrSize; y++) {
+                            for (int x = 0; x < qrSize; x++) {
+                                if (qr.getModule(x, y)) {
+                                    ImVec2 p1(
+                                        cursorPos.x + x * moduleSize,
+                                        cursorPos.y + y * moduleSize
+                                    );
+                                    ImVec2 p2(
+                                        p1.x + moduleSize,
+                                        p1.y + moduleSize
+                                    );
+                                    drawList->AddRectFilled(p1, p2, IM_COL32(255, 255, 255, 255));
+                                }
+                            }
+                        }
+                        
+                        // Move cursor down to make space for QR
+                        ImGui::Dummy(ImVec2(qrSize * moduleSize, qrSize * moduleSize));
                         
                         ImGui::Spacing();
                         ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", url.c_str());
