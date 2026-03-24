@@ -150,15 +150,16 @@ int main(int, char**)
                     ImGui::Separator();
                     ImGui::Spacing();
 
-                    // Two column layout
+                    // Upper section - Two columns
                     float width = ImGui::GetContentRegionAvail().x;
-                    float leftWidth = width * 0.45f;
+                    float leftWidth = width * 0.42f;
 
                     ImGui::Columns(2, "HostServerColumns", false);
                     ImGui::SetColumnWidth(0, leftWidth);
 
                     // Left column - Controls and status
                     ImGui::Text("Server Control:");
+                    ImGui::Separator();
                     ImGui::Spacing();
 
                     float buttonHeight = 50.0f;
@@ -175,42 +176,39 @@ int main(int, char**)
                     if (serverManager.isRunning()) {
                         ImGui::Spacing();
                         ImGui::Separator();
-                        
+
                         // PC Audio Sharing Toggle
                         float toggleHeight = 45.0f;
                         bool sharingAudio = serverManager.isSharingAudio();
                         if (ImGui::Button(sharingAudio ? "STOP PC AUDIO" : "SHARE PC AUDIO", ImVec2(buttonWidth, toggleHeight))) {
                             serverManager.toggleShareAudio();
                         }
-                        
+
                         ImGui::Spacing();
                         ImVec4 audioColor = sharingAudio ? ImVec4(0, 1, 0, 1) : ImVec4(1, 0.5f, 0, 1);
                         ImGui::TextColored(audioColor, "PC Audio: %s", sharingAudio ? "SHARING" : "OFF");
                         ImGui::TextWrapped("Stream PC audio to your phone");
-                        
+
                         ImGui::Spacing();
                         ImGui::Separator();
-                        ImGui::Text("Connection Info:");
+                        ImGui::Text("Connection:");
                         ImGui::Spacing();
                         ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());
-                        ImGui::TextWrapped("Open this URL on your phone browser or scan the QR code");
-                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate warning)");
                     }
 
                     ImGui::NextColumn();
 
                     // Right column - QR Code
-                    if (serverManager.isRunning()) {
-                        ImGui::Text("Scan to Connect:");
-                        ImGui::Spacing();
+                    ImGui::Text("Scan to Connect:");
+                    ImGui::Separator();
+                    ImGui::Spacing();
 
-                        // Generate QR code
+                    if (serverManager.isRunning()) {
                         std::string url = serverManager.getServerURL();
                         QRCode qr;
                         if (qr.generate(url)) {
-                            // Center QR in column
                             int qrSize = qr.getSize();
-                            float moduleSize = 10.0f;
+                            float moduleSize = 9.0f;
                             float qrPixelSize = qrSize * moduleSize;
                             float availWidth = ImGui::GetContentRegionAvail().x;
                             float offsetX = (availWidth - qrPixelSize) / 2.0f;
@@ -218,18 +216,17 @@ int main(int, char**)
 
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
 
-                            // Draw QR code with white background and black modules (standard QR)
                             ImDrawList* drawList = ImGui::GetWindowDrawList();
                             ImVec2 cursorPos = ImGui::GetCursorScreenPos();
 
-                            // Draw WHITE background first
+                            // White background
                             drawList->AddRectFilled(
                                 ImVec2(cursorPos.x - 8, cursorPos.y - 8),
                                 ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
                                 IM_COL32(255, 255, 255, 255)
                             );
 
-                            // Draw BLACK QR modules
+                            // Black QR modules
                             for (int y = 0; y < qrSize; y++) {
                                 for (int x = 0; x < qrSize; x++) {
                                     if (qr.getModule(x, y)) {
@@ -240,31 +237,21 @@ int main(int, char**)
                                 }
                             }
 
-                            // Draw border
-                            drawList->AddRect(
-                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
-                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                                IM_COL32(0, 0, 0, 255),
-                                0,
-                                0,
-                                2.0f
-                            );
-
-                            // Move cursor down
                             ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                         }
                     } else {
-                        ImGui::Text("Start server to show QR code");
+                        ImGui::Text("Start server to show QR");
                         ImGui::Dummy(ImVec2(200, 200));
                     }
 
                     ImGui::Columns(1);
-
-                    ImGui::Spacing();
                     ImGui::Separator();
-                    ImGui::Text("Terminal Log:");
 
-                    // Terminal View
+                    // Lower section - Terminal Log
+                    ImGui::Spacing();
+                    ImGui::Text("Terminal Log:");
+                    ImGui::Spacing();
+
                     float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
                     ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
 
