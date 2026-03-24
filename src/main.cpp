@@ -10,6 +10,7 @@
 #endif
 #include "DeviceManager.h"
 #include "ServerManager.h"
+#include "QRCode.h"
 #include <vector>
 #include <string>
 
@@ -158,6 +159,52 @@ int main(int, char**)
                     ImGui::Spacing();
                     ImVec4 srvColor = serverManager.isRunning() ? ImVec4(0, 1, 0, 1) : ImVec4(1, 1, 0, 1);
                     ImGui::TextColored(srvColor, "Server: %s", serverManager.isRunning() ? "RUNNING" : "STOPPED");
+
+                    // Show QR code when server is running
+                    if (serverManager.isRunning()) {
+                        ImGui::Spacing();
+                        ImGui::Separator();
+                        ImGui::Text("Scan to connect from your phone:");
+                        ImGui::Spacing();
+                        
+                        // Generate QR code
+                        QRCode qr;
+                        qr.generate(serverManager.getQRData());
+                        
+                        // Draw QR code
+                        int qrSize = qr.getSize();
+                        float moduleSize = 6.0f;
+                        float qrPixelSize = qrSize * moduleSize;
+                        
+                        // Center the QR code
+                        float availWidth = ImGui::GetContentRegionAvail().x;
+                        float startX = (availWidth - qrPixelSize) / 2.0f;
+                        if (startX < 0) startX = 0;
+                        
+                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + startX);
+                        
+                        // Create canvas for QR code
+                        ImDrawList* drawList = ImGui::GetWindowDrawList();
+                        ImVec2 cursorPos = ImGui::GetCursorScreenPos();
+                        
+                        // Draw QR modules
+                        for (int y = 0; y < qrSize; y++) {
+                            for (int x = 0; x < qrSize; x++) {
+                                if (qr.getModule(x, y)) {
+                                    ImVec2 p1(cursorPos.x + x * moduleSize, cursorPos.y + y * moduleSize);
+                                    ImVec2 p2(p1.x + moduleSize, p1.y + moduleSize);
+                                    drawList->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 255));
+                                }
+                            }
+                        }
+                        
+                        // Move cursor down
+                        ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
+                        
+                        ImGui::Spacing();
+                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getQRData().c_str());
+                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate warning)");
+                    }
 
                     ImGui::Spacing();
                     ImGui::Separator();

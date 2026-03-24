@@ -9,6 +9,11 @@
 #include <string.h>
 #include <libgen.h>
 #include <linux/limits.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <ifaddrs.h>
 
 ServerManager::ServerManager() : m_running(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
 
@@ -161,4 +166,42 @@ const std::vector<std::string>& ServerManager::getHistory() const {
 
 void ServerManager::setSinkName(const std::string& name) {
     m_sinkName = name;
+}
+
+std::string ServerManager::getLocalIP() const {
+    // Get the local IP address by connecting to a remote host
+    // This finds the primary network interface IP
+    int sock = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock < 0) {
+        return "127.0.0.1";
+    }
+    
+    struct sockaddr_in remote;
+    memset(&remote, 0, sizeof(remote));
+    remote.sin_family = AF_INET;
+    remote.sin_port = htons(80);
+    remote.sin_addr.s_addr = inet_addr("8.8.8.8");
+    
+    // Connect to remote host (doesn't actually send data)
+    if (connect(sock, (struct sockaddr*)&remote, sizeof(remote)) < 0) {
+        close(sock);
+        return "127.0.0.1";
+    }
+    
+    // Get local address
+    struct sockaddr_in local;
+    socklen_t len = sizeof(local);
+    if (getsockname(sock, (struct sockaddr*)&local, &len) < 0) {
+        close(sock);
+        return "127.0.0.1";
+    }
+    
+    close(sock);
+    return std::string(inet_ntoa(local.sin_addr));
+}
+
+std::string ServerManager::getQRData() const {
+    // Returns the HTTPS URL for QR code scanning
+    std::string ip = getLocalIP();
+    return "https://" + ip + ":" + std::to_string(getHttpPort()) + "/";
 }

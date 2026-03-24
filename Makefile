@@ -16,7 +16,7 @@ BINDIR = $(PREFIX)/bin
 CONFDIR = $(PREFIX)/share/j-micx
 
 # Source Paths
-SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp
+SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/QRCode.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 
@@ -75,6 +75,9 @@ $(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/ServerManager.o: src/ServerManager.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/QRCode.o: src/QRCode.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/imgui.o: $(IMGUI_DIR)/imgui.cpp | $(BUILD_DIR)
