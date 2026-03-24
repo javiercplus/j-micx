@@ -14,6 +14,8 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <ifaddrs.h>
+#include <thread>
+#include <chrono>
 
 ServerManager::ServerManager() : m_running(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
 
@@ -23,6 +25,12 @@ ServerManager::~ServerManager() {
 
 bool ServerManager::start() {
     if (m_running) return false;
+
+    // Kill any existing Java server on port 8443
+    system("pkill -f 'java.*HostServer' 2>/dev/null || true");
+    
+    // Small delay to ensure port is freed
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
     int pipefds[2];
     if (pipe(pipefds) == -1) return false;
