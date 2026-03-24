@@ -1,0 +1,25 @@
+# Build artifacts
+build/
+bin/plug-j-gui
+*.o
+
+# Java compiled files
+java/*.class
+
+# Config (generated)
+config/keystore.jks
+config/keystore.p12
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ImGui
+imgui/
