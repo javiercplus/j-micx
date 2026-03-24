@@ -108,9 +108,9 @@ $(BIN_DIR):
 java_server: $(JAVA_DIR)/HostServer.class $(CONFIG_DIR)/keystore.jks
 	@echo "Java server build complete."
 
-$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/core-3.3.0.jar $(JAVA_DIR)/javase-3.3.0.jar
+$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
 	@echo "Compiling Java server..."
-	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar:$(JAVA_DIR)/core-3.3.0.jar:$(JAVA_DIR)/javase-3.3.0.jar $(JAVA_DIR)/HostServer.java
+	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."
