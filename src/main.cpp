@@ -203,27 +203,37 @@ int main(int, char**)
 
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
 
-                            // Draw QR code
+                            // Draw QR code with white background and black modules (standard QR)
                             ImDrawList* drawList = ImGui::GetWindowDrawList();
                             ImVec2 cursorPos = ImGui::GetCursorScreenPos();
 
-                            // Draw white background
+                            // Draw WHITE background first
                             drawList->AddRectFilled(
-                                ImVec2(cursorPos.x - 5, cursorPos.y - 5),
-                                ImVec2(cursorPos.x + qrPixelSize + 5, cursorPos.y + qrPixelSize + 5),
-                                IM_COL32(40, 40, 40, 255)
+                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                                IM_COL32(255, 255, 255, 255)
                             );
 
-                            // Draw QR modules
+                            // Draw BLACK QR modules
                             for (int y = 0; y < qrSize; y++) {
                                 for (int x = 0; x < qrSize; x++) {
                                     if (qr.getModule(x, y)) {
                                         ImVec2 p1(cursorPos.x + x * moduleSize, cursorPos.y + y * moduleSize);
                                         ImVec2 p2(p1.x + moduleSize, p1.y + moduleSize);
-                                        drawList->AddRectFilled(p1, p2, IM_COL32(255, 255, 255, 255));
+                                        drawList->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 255));
                                     }
                                 }
                             }
+
+                            // Draw border
+                            drawList->AddRect(
+                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                                IM_COL32(0, 0, 0, 255),
+                                0,
+                                0,
+                                2.0f
+                            );
 
                             // Move cursor down
                             ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
