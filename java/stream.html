@@ -1,107 +1,197 @@
 <!doctype html>
 <html>
     <head>
-        <title>j-micx</title>
+        <title>j-micx Audio Stream</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>
+            * {
+                box-sizing: border-box;
+            }
             body {
-                font-family: sans-serif;
+                font-family:
+                    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                    sans-serif;
                 text-align: center;
-                padding: 30px;
-                background: #121212;
+                padding: 20px;
+                background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
                 color: #eee;
+                min-height: 100vh;
+                margin: 0;
             }
-            button {
-                padding: 20px 40px;
-                font-size: 22px;
-                cursor: pointer;
-                background: #28a745;
-                color: white;
-                border: none;
-                border-radius: 15px;
-                margin: 10px;
+            h1 {
+                color: #00ff88;
+                margin-bottom: 10px;
             }
-            .stop {
-                background: #dc3545;
+            .subtitle {
+                color: #888;
+                margin-bottom: 30px;
             }
-            .status {
-                margin-top: 20px;
-                font-size: 14px;
-                color: #aaa;
-            }
-            .audio-controls {
-                margin: 30px 0;
+
+            /* Tabs */
+            .tabs {
                 display: flex;
-                flex-direction: column;
-                gap: 15px;
-                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                margin-bottom: 30px;
             }
-            .audio-btn {
-                min-width: 200px;
-            }
-            .mic {
-                background: #007bff;
-            }
-            .mic.active {
-                background: #0056b3;
-                border: 3px solid #00ff00;
-            }
-            .speaker {
-                background: #6f42c1;
-            }
-            .speaker.active {
-                background: #563d7c;
-                border: 3px solid #00ff00;
-            }
-            .pc-audio-banner {
-                background: #28a745;
-                padding: 15px;
-                margin: 20px 0;
+            .tab-btn {
+                flex: 1;
+                max-width: 150px;
+                padding: 15px 25px;
+                font-size: 18px;
+                cursor: pointer;
+                background: #333;
+                color: #888;
+                border: 2px solid #444;
                 border-radius: 10px;
+                transition: all 0.3s;
+            }
+            .tab-btn.active {
+                background: #00ff88;
+                color: #000;
+                border-color: #00ff88;
+            }
+            .tab-content {
                 display: none;
             }
-            .pc-audio-banner.show {
+            .tab-content.active {
                 display: block;
-                animation: pulse 2s infinite;
+            }
+
+            /* Main button */
+            .main-btn {
+                padding: 25px 60px;
+                font-size: 24px;
+                font-weight: bold;
+                cursor: pointer;
+                background: linear-gradient(135deg, #00ff88, #00cc6a);
+                color: #000;
+                border: none;
+                border-radius: 50px;
+                margin: 20px 0;
+                box-shadow: 0 4px 15px rgba(0, 255, 136, 0.4);
+                transition: transform 0.2s;
+            }
+            .main-btn:active {
+                transform: scale(0.95);
+            }
+            .main-btn.stop {
+                background: linear-gradient(135deg, #ff4444, #cc0000);
+                box-shadow: 0 4px 15px rgba(255, 68, 68, 0.4);
+            }
+
+            /* Audio buttons */
+            .audio-btn {
+                display: block;
+                width: 100%;
+                max-width: 280px;
+                margin: 15px auto;
+                padding: 20px 40px;
+                font-size: 20px;
+                cursor: pointer;
+                border: none;
+                border-radius: 15px;
+                transition: all 0.3s;
+            }
+            .mic-btn {
+                background: linear-gradient(135deg, #007bff, #0056b3);
+                color: white;
+            }
+            .mic-btn.active {
+                background: linear-gradient(135deg, #00ff88, #00cc6a);
+                color: #000;
+                box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+            }
+            .speaker-btn {
+                background: linear-gradient(135deg, #6f42c1, #563d7c);
+                color: white;
+            }
+            .speaker-btn.active {
+                background: linear-gradient(135deg, #00ff88, #00cc6a);
+                color: #000;
+                box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+            }
+
+            /* Status */
+            .status {
+                margin-top: 25px;
+                padding: 15px;
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 10px;
+                font-size: 16px;
+            }
+            .pc-audio-indicator {
+                display: none;
+                margin-top: 15px;
+                padding: 12px;
+                background: rgba(0, 255, 136, 0.2);
+                border: 2px solid #00ff88;
+                border-radius: 10px;
+                color: #00ff88;
+                animation: pulse 1.5s infinite;
+            }
+            .pc-audio-indicator.show {
+                display: block;
             }
             @keyframes pulse {
-                0% {
-                    opacity: 1;
-                }
-                50% {
-                    opacity: 0.7;
-                }
+                0%,
                 100% {
                     opacity: 1;
                 }
+                50% {
+                    opacity: 0.6;
+                }
             }
-            h1 {
-                color: #28a745;
+
+            .icon {
+                font-size: 28px;
+                margin-right: 8px;
             }
         </style>
     </head>
     <body>
-        <h1>🎵 j-micx Audio Stream</h1>
+        <h1>🎵 j-micx</h1>
+        <div class="subtitle">Audio Streaming</div>
 
-        <div id="pcAudioBanner" class="pc-audio-banner">
-            🔊 PC Audio is being streamed to this device
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('mic')">
+                🎤 Mic
+            </button>
+            <button class="tab-btn" onclick="showTab('speaker')">
+                🔊 Speaker
+            </button>
         </div>
 
-        <div class="audio-controls">
-            <button id="micBtn" class="audio-btn mic" onclick="toggleMic()">
-                🎤 Connect Mic
+        <button id="mainBtn" class="main-btn" onclick="toggleMain()">
+            ▶ START
+        </button>
+
+        <div id="micTab" class="tab-content active">
+            <button id="micBtn" class="audio-btn mic-btn" onclick="toggleMic()">
+                <span class="icon">🎤</span>Connect Mic
             </button>
+            <p style="color: #888; margin-top: 20px">
+                Send your microphone to PC
+            </p>
+        </div>
+
+        <div id="speakerTab" class="tab-content">
             <button
                 id="speakerBtn"
-                class="audio-btn speaker"
+                class="audio-btn speaker-btn"
                 onclick="toggleSpeaker()"
             >
-                🔊 Connect Speaker
+                <span class="icon">🔊</span>Connect Speaker
             </button>
+            <div id="pcAudioIndicator" class="pc-audio-indicator">
+                🔊 Receiving PC Audio
+            </div>
+            <p style="color: #888; margin-top: 20px">
+                Listen to PC audio on your phone
+            </p>
         </div>
 
-        <button id="mainBtn" onclick="toggleMain()">▶ Start</button>
-        <div id="status" class="status">Ready</div>
+        <div id="status" class="status">Ready to connect</div>
 
         <script>
             const WS_PORT = window.location.port || "8444";
@@ -109,36 +199,50 @@
             let audioContext = null;
             let mediaStream = null;
             let processor = null;
-            let analyser = null;
-            let isRecording = false;
+            let isMicOn = false;
             let isSpeakerOn = false;
-            let wakeLock = null;
-            let pcAudioSource = null;
-            let speakerWorklet = null;
+            let currentTab = "mic";
+            let audioQueue = [];
+            let isPlaying = false;
 
-            async function requestWakeLock() {
-                try {
-                    if ("wakeLock" in navigator) {
-                        wakeLock = await navigator.wakeLock.request("screen");
-                    }
-                } catch (err) {}
+            // Tab switching
+            function showTab(tab) {
+                currentTab = tab;
+                document
+                    .querySelectorAll(".tab-btn")
+                    .forEach((b) => b.classList.remove("active"));
+                document
+                    .querySelectorAll(".tab-content")
+                    .forEach((c) => c.classList.remove("active"));
+                event.target.classList.add("active");
+                document.getElementById(tab + "Tab").classList.add("active");
             }
 
-            function releaseWakeLock() {
-                if (wakeLock) {
-                    wakeLock.release();
-                    wakeLock = null;
+            function updateMainButton() {
+                const btn = document.getElementById("mainBtn");
+                if (isMicOn || isSpeakerOn) {
+                    btn.innerHTML = "⏹ STOP";
+                    btn.classList.add("stop");
+                } else {
+                    btn.innerHTML = "▶ START";
+                    btn.classList.remove("stop");
                 }
             }
 
             function toggleMain() {
-                if (isRecording || isSpeakerOn) {
+                if (isMicOn || isSpeakerOn) {
                     stopAll();
+                } else {
+                    if (currentTab === "mic") {
+                        toggleMic();
+                    } else {
+                        toggleSpeaker();
+                    }
                 }
             }
 
             async function toggleMic() {
-                if (isRecording) {
+                if (isMicOn) {
                     stopMic();
                 } else {
                     if (isSpeakerOn) stopSpeaker();
@@ -150,15 +254,14 @@
                 if (isSpeakerOn) {
                     stopSpeaker();
                 } else {
-                    if (isRecording) stopMic();
+                    if (isMicOn) stopMic();
                     await startSpeaker();
                 }
             }
 
             async function startMic() {
                 try {
-                    statusLog("Requesting microphone...");
-                    await requestWakeLock();
+                    setStatus("🎤 Requesting microphone...");
 
                     mediaStream = await navigator.mediaDevices.getUserMedia({
                         audio: {
@@ -166,75 +269,13 @@
                             noiseSuppression: false,
                             autoGainControl: false,
                             latency: 0,
-                            sampleRate: 44100,
                         },
                     });
 
-                    statusLog("Connecting to server...");
-                    const wsUrl =
-                        "wss://" +
-                        window.location.hostname +
-                        ":" +
-                        WS_PORT +
-                        "/ws";
-                    socket = new WebSocket(wsUrl);
-                    socket.binaryType = "arraybuffer";
-
-                    socket.onopen = () => {
-                        statusLog("🎤 Streaming microphone...");
-                        document.getElementById("micBtn").innerText =
-                            "⏹ Stop Mic";
-                        document
-                            .getElementById("micBtn")
-                            .classList.add("active");
-                        document.getElementById("mainBtn").innerText = "⏹ Stop";
-                        document
-                            .getElementById("mainBtn")
-                            .classList.add("stop");
-                        isRecording = true;
-
-                        audioContext = new (
-                            window.AudioContext || window.webkitAudioContext
-                        )({ sampleRate: 44100 });
-                        const source =
-                            audioContext.createMediaStreamSource(mediaStream);
-                        processor = audioContext.createScriptProcessor(
-                            2048,
-                            1,
-                            1,
-                        );
-                        source.connect(processor);
-                        processor.connect(audioContext.destination);
-
-                        processor.onaudioprocess = (e) => {
-                            if (socket.readyState === WebSocket.OPEN) {
-                                const inputData =
-                                    e.inputBuffer.getChannelData(0);
-                                const l = inputData.length;
-                                const buffer = new Int16Array(l);
-                                for (let i = 0; i < l; i++) {
-                                    let s = Math.max(
-                                        -1,
-                                        Math.min(1, inputData[i]),
-                                    );
-                                    buffer[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-                                }
-                                socket.send(buffer.buffer);
-                            }
-                        };
-                    };
-
-                    socket.onclose = () => {
-                        statusLog("Disconnected");
-                        stopMic();
-                    };
-                    socket.onerror = () => {
-                        statusLog("Connection error");
-                        stopMic();
-                    };
+                    setStatus("🔗 Connecting to server...");
+                    connectWebSocket("mic");
                 } catch (err) {
-                    statusLog("Error: " + err.message);
-                    releaseWakeLock();
+                    setStatus("❌ Error: " + err.message);
                 }
             }
 
@@ -255,80 +296,136 @@
                     socket.close();
                     socket = null;
                 }
-                releaseWakeLock();
-                isRecording = false;
-                document.getElementById("micBtn").innerText = "🎤 Connect Mic";
+
+                isMicOn = false;
                 document.getElementById("micBtn").classList.remove("active");
-                if (!isSpeakerOn) {
-                    document.getElementById("mainBtn").innerText = "▶ Start";
-                    document.getElementById("mainBtn").classList.remove("stop");
-                }
-                statusLog("Microphone stopped");
+                document.getElementById("micBtn").innerHTML =
+                    '<span class="icon">🎤</span>Connect Mic';
+                updateMainButton();
+                setStatus("🎤 Microphone stopped");
             }
 
             async function startSpeaker() {
                 try {
-                    statusLog("Connecting speaker...");
-                    const wsUrl =
-                        "wss://" +
-                        window.location.hostname +
-                        ":" +
-                        WS_PORT +
-                        "/ws";
-                    socket = new WebSocket(wsUrl);
-                    socket.binaryType = "arraybuffer";
-
-                    socket.onopen = () => {
-                        statusLog("🔊 Receiving PC audio...");
-                        document.getElementById("speakerBtn").innerText =
-                            "⏹ Stop Speaker";
-                        document
-                            .getElementById("speakerBtn")
-                            .classList.add("active");
-                        document.getElementById("mainBtn").innerText = "⏹ Stop";
-                        document
-                            .getElementById("mainBtn")
-                            .classList.add("stop");
-                        isSpeakerOn = true;
-
-                        // Initialize audio context for playback
-                        audioContext = new (
-                            window.AudioContext || window.webkitAudioContext
-                        )({
-                            sampleRate: 44100,
-                            latencyHint: "interactive",
-                        });
-
-                        // Use AudioWorklet for better performance
-                        setupAudioWorklet();
-                    };
-
-                    socket.onmessage = (e) => {
-                        if (e.data instanceof ArrayBuffer) {
-                            playAudioData(e.data);
-                        }
-                    };
-
-                    socket.onclose = () => {
-                        statusLog("Speaker disconnected");
-                        stopSpeaker();
-                    };
-                    socket.onerror = () => {
-                        statusLog("Speaker error");
-                        stopSpeaker();
-                    };
+                    setStatus("🔗 Connecting speaker...");
+                    connectWebSocket("speaker");
                 } catch (err) {
-                    statusLog("Speaker Error: " + err.message);
+                    setStatus("❌ Error: " + err.message);
                 }
             }
 
-            function setupAudioWorklet() {
-                // Simple buffer queue for audio playback
-                pcAudioSource = {
-                    queue: [],
-                    playing: false,
-                    context: audioContext,
+            function stopSpeaker() {
+                if (socket) {
+                    socket.close();
+                    socket = null;
+                }
+                if (audioContext) {
+                    audioContext.close();
+                    audioContext = null;
+                }
+                audioQueue = [];
+
+                isSpeakerOn = false;
+                document
+                    .getElementById("speakerBtn")
+                    .classList.remove("active");
+                document.getElementById("speakerBtn").innerHTML =
+                    '<span class="icon">🔊</span>Connect Speaker';
+                document
+                    .getElementById("pcAudioIndicator")
+                    .classList.remove("show");
+                updateMainButton();
+                setStatus("🔊 Speaker stopped");
+            }
+
+            function stopAll() {
+                stopMic();
+                stopSpeaker();
+                setStatus("⏹ Stopped");
+            }
+
+            function connectWebSocket(mode) {
+                const wsUrl =
+                    "wss://" + window.location.hostname + ":" + WS_PORT + "/ws";
+                socket = new WebSocket(wsUrl);
+                socket.binaryType = "arraybuffer";
+
+                socket.onopen = () => {
+                    setStatus("✅ Connected");
+
+                    if (mode === "mic") {
+                        isMicOn = true;
+                        document
+                            .getElementById("micBtn")
+                            .classList.add("active");
+                        document.getElementById("micBtn").innerHTML =
+                            '<span class="icon">⏹</span>Stop Mic';
+                        updateMainButton();
+                        setStatus("🎤 Streaming microphone...");
+                        setupMicAudio();
+                    } else {
+                        isSpeakerOn = true;
+                        document
+                            .getElementById("speakerBtn")
+                            .classList.add("active");
+                        document.getElementById("speakerBtn").innerHTML =
+                            '<span class="icon">⏹</span>Stop Speaker';
+                        updateMainButton();
+                        setStatus("🔊 Receiving PC audio...");
+                        setupSpeakerAudio();
+                    }
                 };
+
+                socket.onmessage = (e) => {
+                    if (mode === "speaker" && e.data instanceof ArrayBuffer) {
+                        playAudioData(e.data);
+                    }
+                };
+
+                socket.onclose = () => {
+                    setStatus("🔌 Disconnected");
+                    if (isMicOn) stopMic();
+                    if (isSpeakerOn) stopSpeaker();
+                };
+
+                socket.onerror = () => {
+                    setStatus("❌ Connection error");
+                };
+            }
+
+            function setupMicAudio() {
+                audioContext = new (
+                    window.AudioContext || window.webkitAudioContext
+                )({ sampleRate: 44100 });
+                const source =
+                    audioContext.createMediaStreamSource(mediaStream);
+                processor = audioContext.createScriptProcessor(2048, 1, 1);
+
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+
+                processor.onaudioprocess = (e) => {
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const buffer = new Int16Array(inputData.length);
+
+                        for (let i = 0; i < inputData.length; i++) {
+                            let s = Math.max(-1, Math.min(1, inputData[i]));
+                            buffer[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+                        }
+
+                        socket.send(buffer.buffer);
+                    }
+                };
+            }
+
+            function setupSpeakerAudio() {
+                audioContext = new (
+                    window.AudioContext || window.webkitAudioContext
+                )({
+                    sampleRate: 44100,
+                    latencyHint: "interactive",
+                });
             }
 
             function playAudioData(data) {
@@ -351,52 +448,14 @@
                 source.connect(audioContext.destination);
                 source.start(0);
 
-                document.getElementById("pcAudioBanner").classList.add("show");
-            }
-
-            function stopSpeaker() {
-                if (socket) {
-                    socket.close();
-                    socket = null;
-                }
-                if (pcAudioSource) {
-                    pcAudioSource = null;
-                }
-                if (audioContext) {
-                    audioContext.close();
-                    audioContext = null;
-                }
-                isSpeakerOn = false;
-                document.getElementById("speakerBtn").innerText =
-                    "🔊 Connect Speaker";
                 document
-                    .getElementById("speakerBtn")
-                    .classList.remove("active");
-                document.getElementById("mainBtn").innerText = "▶ Start";
-                document.getElementById("mainBtn").classList.remove("stop");
-                document
-                    .getElementById("pcAudioBanner")
-                    .classList.remove("show");
-                statusLog("Speaker stopped");
+                    .getElementById("pcAudioIndicator")
+                    .classList.add("show");
             }
 
-            function stopAll() {
-                stopMic();
-                stopSpeaker();
-            }
-
-            function statusLog(msg) {
+            function setStatus(msg) {
                 document.getElementById("status").innerText = msg;
             }
-
-            document.addEventListener("visibilitychange", async () => {
-                if (
-                    wakeLock !== null &&
-                    document.visibilityState === "visible"
-                ) {
-                    await requestWakeLock();
-                }
-            });
         </script>
     </body>
 </html>

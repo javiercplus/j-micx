@@ -150,19 +150,19 @@ int main(int, char**)
                     ImGui::Separator();
                     ImGui::Spacing();
 
-                    // Upper section - Two columns
+                    // Two columns
                     float width = ImGui::GetContentRegionAvail().x;
-                    float leftWidth = width * 0.42f;
+                    float leftWidth = width * 0.45f;
 
                     ImGui::Columns(2, "HostServerColumns", false);
                     ImGui::SetColumnWidth(0, leftWidth);
 
-                    // Left column - Controls and status
+                    // Left column - Controls
                     ImGui::Text("Server Control:");
                     ImGui::Separator();
                     ImGui::Spacing();
 
-                    float buttonHeight = 50.0f;
+                    float buttonHeight = 55.0f;
                     float buttonWidth = ImGui::GetColumnWidth() - 20;
                     if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(buttonWidth, buttonHeight))) {
                         if (serverManager.isRunning()) serverManager.stop();
@@ -177,7 +177,7 @@ int main(int, char**)
                         ImGui::Spacing();
                         ImGui::Separator();
 
-                        // PC Audio Sharing Toggle
+                        // PC Audio Toggle
                         float toggleHeight = 45.0f;
                         bool sharingAudio = serverManager.isSharingAudio();
                         if (ImGui::Button(sharingAudio ? "STOP PC AUDIO" : "SHARE PC AUDIO", ImVec2(buttonWidth, toggleHeight))) {
@@ -187,19 +187,17 @@ int main(int, char**)
                         ImGui::Spacing();
                         ImVec4 audioColor = sharingAudio ? ImVec4(0, 1, 0, 1) : ImVec4(1, 0.5f, 0, 1);
                         ImGui::TextColored(audioColor, "PC Audio: %s", sharingAudio ? "SHARING" : "OFF");
-                        ImGui::TextWrapped("Stream PC audio to your phone");
 
                         ImGui::Spacing();
                         ImGui::Separator();
-                        ImGui::Text("Connection:");
-                        ImGui::Spacing();
-                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());
+                        ImGui::Text("URL:");
+                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "%s", serverManager.getServerURL().c_str());
                     }
 
                     ImGui::NextColumn();
 
-                    // Right column - QR Code
-                    ImGui::Text("Scan to Connect:");
+                    // Right column - QR
+                    ImGui::Text("Scan QR to Connect:");
                     ImGui::Separator();
                     ImGui::Spacing();
 
@@ -208,7 +206,7 @@ int main(int, char**)
                         QRCode qr;
                         if (qr.generate(url)) {
                             int qrSize = qr.getSize();
-                            float moduleSize = 9.0f;
+                            float moduleSize = 10.0f;
                             float qrPixelSize = qrSize * moduleSize;
                             float availWidth = ImGui::GetContentRegionAvail().x;
                             float offsetX = (availWidth - qrPixelSize) / 2.0f;
@@ -221,12 +219,12 @@ int main(int, char**)
 
                             // White background
                             drawList->AddRectFilled(
-                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
-                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                                ImVec2(cursorPos.x - 10, cursorPos.y - 10),
+                                ImVec2(cursorPos.x + qrPixelSize + 10, cursorPos.y + qrPixelSize + 10),
                                 IM_COL32(255, 255, 255, 255)
                             );
 
-                            // Black QR modules
+                            // Black modules
                             for (int y = 0; y < qrSize; y++) {
                                 for (int x = 0; x < qrSize; x++) {
                                     if (qr.getModule(x, y)) {
@@ -240,20 +238,23 @@ int main(int, char**)
                             ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                         }
                     } else {
+                        ImGui::Dummy(ImVec2(200, 250));
                         ImGui::Text("Start server to show QR");
-                        ImGui::Dummy(ImVec2(200, 200));
                     }
 
                     ImGui::Columns(1);
-                    ImGui::Separator();
 
-                    // Lower section - Terminal Log
+                    ImGui::EndTabItem();
+                }
+
+                if (ImGui::BeginTabItem("Terminal Log")) {
                     ImGui::Spacing();
-                    ImGui::Text("Terminal Log:");
+                    ImGui::Text("Server Output Log:");
+                    ImGui::Separator();
                     ImGui::Spacing();
 
                     float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-                    ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
+                    ImGui::BeginChild("LogRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
 
                     const auto& history = serverManager.getHistory();
                     for (const auto& line : history) {
