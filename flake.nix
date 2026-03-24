@@ -4,27 +4,47 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    imgui = {
+      url = "github:ocornut/imgui/v1.90.1";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, flake-utils, imgui }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
+
+        # Fetch Java dependencies at evaluation time (outside sandbox)
+        java-websocket = pkgs.fetchurl {
+          url = "https://repo1.maven.org/maven2/org/java-websocket/Java-WebSocket/1.5.3/Java-WebSocket-1.5.3.jar";
+          sha256 = "0gvsbr49lr8ylv4k8gsnd9wyfc4gs5wr15klrmnyfmxnr4fw4vsd";
+        };
+
+        slf4j-api = pkgs.fetchurl {
+          url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar";
+          sha256 = "1h512ry8g0nriazg3dqzs6s96502a77drw8vq26nfya97rg5gvyk";
+        };
+
+        slf4j-simple = pkgs.fetchurl {
+          url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/1.7.36/slf4j-simple-1.7.36.jar";
+          sha256 = "03y121q18vshi9x1jvx3d85qf41s51qhab8hyjldy96n8gcvwf9g";
+        };
 
         # J-micx package - builds from source using make
         j-micx = pkgs.stdenv.mkDerivation {
           pname = "j-micx";
           version = "1.0.0";
 
-          src = with pkgs; lib.cleanSourceWith {
+          src = pkgs.lib.cleanSourceWith {
             src = self;
             filter = path: type:
               let
                 relPath = builtins.replaceStrings [ "${self}/" ] [ "" ] path;
               in
-              lib.all (x: !lib.hasPrefix x relPath) [ "result" "result-" ] &&
-              !(lib.hasSuffix ".class" relPath) &&
-              !(lib.hasSuffix ".o" relPath);
+              !(builtins.elem relPath [ "result" "result-" "build" "bin" ]) &&
+              !(pkgs.lib.hasSuffix ".class" relPath) &&
+              !(pkgs.lib.hasSuffix ".o" relPath);
           };
 
           nativeBuildInputs = with pkgs; [
@@ -33,31 +53,32 @@
             makeWrapper
             jdk17
             openssl
-            curl
           ];
 
           buildInputs = with pkgs; [
             SDL2
             libGL
             libglvnd
+            libX11
+            libXext
+            libXrandr
+            libXcursor
+            libXi
+            libXinerama
           ];
 
-          # Fetch ImGui and Java dependencies
+          # Copy ImGui and Java dependencies from Nix store
           preConfigure = ''
-            echo "Fetching ImGui..."
-            curl -sL "https://github.com/ocornut/imgui/archive/refs/tags/v1.90.1.tar.gz" | tar xz
-            mv imgui-1.90.1 imgui
+            echo "Setting up ImGui..."
+            cp -r ${imgui} imgui
 
-            echo "Fetching Java dependencies..."
+            echo "Setting up Java dependencies..."
             mkdir -p java
-            curl -sL -o java/Java-WebSocket-1.5.3.jar \
-              "https://repo1.maven.org/maven2/org/java-websocket/Java-WebSocket/1.5.3/Java-WebSocket-1.5.3.jar"
-            curl -sL -o java/slf4j-api-1.7.36.jar \
-              "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar"
-            curl -sL -o java/slf4j-simple-1.7.36.jar \
-              "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/1.7.36/slf4j-simple-1.7.36.jar"
+            cp ${java-websocket} java/Java-WebSocket-1.5.3.jar
+            cp ${slf4j-api} java/slf4j-api-1.7.36.jar
+            cp ${slf4j-simple} java/slf4j-simple-1.7.36.jar
 
-            echo "Dependencies fetched successfully"
+            echo "Setup complete."
           '';
 
           buildPhase = ''
@@ -66,6 +87,7 @@
           '';
 
           installPhase = ''
+            echo "Installing j-micx..."
             mkdir -p $out/bin
             mkdir -p $out/share/j-micx/java
             mkdir -p $out/share/j-micx/config
@@ -78,7 +100,7 @@
               chmod +x $out/bin/j-micx-setup
             fi
 
-            cp java/*.jar $out/share/j-micx/java/
+            cp java/*.jar $out/share/j-micx/java/ || true
             if [ -f java/HostServer.class ]; then
               cp java/HostServer.class $out/share/j-micx/java/
             fi
@@ -89,8 +111,14 @@
               cp config/keystore.jks $out/share/j-micx/config/
             fi
 
-            makeWrapper ${pkgs.jdk17}/bin/java $out/bin/j-micx-server \
-              --add-args "-cp $out/share/j-micx/java:$out/share/j-micx/java/*.jar HostServer"
+            # Create wrapper script for Java server
+            cat > $out/bin/j-micx-server << 'EOF'
+#!/bin/sh
+exec ${pkgs.jdk17}/bin/java -cp "$out/share/j-micx/java:$out/share/j-micx/java/*.jar" HostServer "$@"
+EOF
+            chmod +x $out/bin/j-micx-server
+
+            echo "Installation complete."
           '';
 
           meta = with pkgs.lib; {
@@ -141,13 +169,12 @@
             echo "Build commands:"
             echo "  make          - Build the project"
             echo "  make clean    - Clean build artifacts"
-            echo "  make install  - Install to PREFIX"
             echo ""
             echo "Run the application:"
             echo "  ./bin/j-micx              - Run GUI"
             echo "  java -cp java:java/*.jar HostServer  - Run Java server"
             echo ""
-            echo "Environment:"
+            echo "Versions:"
             echo "  Java: $(java -version 2>&1 | head -1)"
             echo "  GCC:  $(gcc --version | head -1)"
             echo "  SDL2: $(pkg-config --modversion sdl2)"

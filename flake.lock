@@ -18,6 +18,23 @@
         "type": "github"
       }
     },
+    "imgui": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1704906057,
+        "narHash": "sha256-gf47uLeNiXQic43buB5ZnMqiotlUfIyAsP+3H7yJuFg=",
+        "owner": "ocornut",
+        "repo": "imgui",
+        "rev": "d6cb3c923d28dcebb2d8d9605ccc7229ccef19eb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ocornut",
+        "ref": "v1.90.1",
+        "repo": "imgui",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1774106199,
@@ -37,6 +54,7 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "imgui": "imgui",
         "nixpkgs": "nixpkgs"
       }
     },
