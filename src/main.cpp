@@ -46,8 +46,8 @@ int main(int, char**)
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_WindowFlags window_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-    // Updated window size: 450x500
-    SDL_Window* window = SDL_CreateWindow("J-micx Manager", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 450, 500, window_flags);
+    // Updated window size: 600x600 for better QR display
+    SDL_Window* window = SDL_CreateWindow("J-micx Manager", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 600, 600, window_flags);
     if (window == nullptr)
     {
         printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
@@ -150,58 +150,90 @@ int main(int, char**)
                     ImGui::Separator();
                     ImGui::Spacing();
 
+                    // Two column layout
+                    float width = ImGui::GetContentRegionAvail().x;
+                    float leftWidth = width * 0.45f;
+
+                    ImGui::Columns(2, "HostServerColumns", false);
+                    ImGui::SetColumnWidth(0, leftWidth);
+
+                    // Left column - Controls and status
+                    ImGui::Text("Server Control:");
+                    ImGui::Spacing();
+
                     float buttonHeight = 50.0f;
-                    if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(-1, buttonHeight))) {
+                    float buttonWidth = ImGui::GetColumnWidth() - 20;
+                    if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(buttonWidth, buttonHeight))) {
                         if (serverManager.isRunning()) serverManager.stop();
                         else serverManager.start();
                     }
 
                     ImGui::Spacing();
                     ImVec4 srvColor = serverManager.isRunning() ? ImVec4(0, 1, 0, 1) : ImVec4(1, 1, 0, 1);
-                    ImGui::TextColored(srvColor, "Server: %s", serverManager.isRunning() ? "RUNNING" : "STOPPED");
+                    ImGui::TextColored(srvColor, "Status: %s", serverManager.isRunning() ? "RUNNING" : "STOPPED");
 
                     if (serverManager.isRunning()) {
                         ImGui::Spacing();
                         ImGui::Separator();
-                        ImGui::Text("Scan QR to connect:");
+                        ImGui::Text("Connection Info:");
                         ImGui::Spacing();
-                        
-                        // Generate and display QR code
+                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());
+                        ImGui::TextWrapped("Open this URL on your phone browser or scan the QR code");
+                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate warning)");
+                    }
+
+                    ImGui::NextColumn();
+
+                    // Right column - QR Code
+                    if (serverManager.isRunning()) {
+                        ImGui::Text("Scan to Connect:");
+                        ImGui::Spacing();
+
+                        // Generate QR code
                         std::string url = serverManager.getServerURL();
                         QRCode qr;
-                        qr.generate(url);
-                        
-                        // Display QR code module by module
-                        int qrSize = qr.getSize();
-                        float moduleSize = 8.0f;
-                        
-                        // Draw QR code using ImGui drawing
-                        ImDrawList* drawList = ImGui::GetWindowDrawList();
-                        ImVec2 cursorPos = ImGui::GetCursorScreenPos();
-                        
-                        for (int y = 0; y < qrSize; y++) {
-                            for (int x = 0; x < qrSize; x++) {
-                                if (qr.getModule(x, y)) {
-                                    ImVec2 p1(
-                                        cursorPos.x + x * moduleSize,
-                                        cursorPos.y + y * moduleSize
-                                    );
-                                    ImVec2 p2(
-                                        p1.x + moduleSize,
-                                        p1.y + moduleSize
-                                    );
-                                    drawList->AddRectFilled(p1, p2, IM_COL32(255, 255, 255, 255));
+                        if (qr.generate(url)) {
+                            // Center QR in column
+                            int qrSize = qr.getSize();
+                            float moduleSize = 10.0f;
+                            float qrPixelSize = qrSize * moduleSize;
+                            float availWidth = ImGui::GetContentRegionAvail().x;
+                            float offsetX = (availWidth - qrPixelSize) / 2.0f;
+                            if (offsetX < 0) offsetX = 0;
+
+                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
+
+                            // Draw QR code
+                            ImDrawList* drawList = ImGui::GetWindowDrawList();
+                            ImVec2 cursorPos = ImGui::GetCursorScreenPos();
+
+                            // Draw white background
+                            drawList->AddRectFilled(
+                                ImVec2(cursorPos.x - 5, cursorPos.y - 5),
+                                ImVec2(cursorPos.x + qrPixelSize + 5, cursorPos.y + qrPixelSize + 5),
+                                IM_COL32(40, 40, 40, 255)
+                            );
+
+                            // Draw QR modules
+                            for (int y = 0; y < qrSize; y++) {
+                                for (int x = 0; x < qrSize; x++) {
+                                    if (qr.getModule(x, y)) {
+                                        ImVec2 p1(cursorPos.x + x * moduleSize, cursorPos.y + y * moduleSize);
+                                        ImVec2 p2(p1.x + moduleSize, p1.y + moduleSize);
+                                        drawList->AddRectFilled(p1, p2, IM_COL32(255, 255, 255, 255));
+                                    }
                                 }
                             }
+
+                            // Move cursor down
+                            ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                         }
-                        
-                        // Move cursor down to make space for QR
-                        ImGui::Dummy(ImVec2(qrSize * moduleSize, qrSize * moduleSize));
-                        
-                        ImGui::Spacing();
-                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", url.c_str());
-                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate on phone)");
+                    } else {
+                        ImGui::Text("Start server to show QR code");
+                        ImGui::Dummy(ImVec2(200, 200));
                     }
+
+                    ImGui::Columns(1);
 
                     ImGui::Spacing();
                     ImGui::Separator();
