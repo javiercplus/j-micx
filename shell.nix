@@ -6,7 +6,6 @@ pkgs.mkShell {
   buildInputs = with pkgs; [
     # C/C++ toolchain
     gcc
-    g++
     gdb
     pkg-config
     make
