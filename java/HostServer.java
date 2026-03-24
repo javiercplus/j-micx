@@ -14,7 +14,6 @@ public class HostServer {
     private static final int HTTP_PORT = 8443;
     private static final int WS_PORT = 8444;
     private static final String SINK_NAME = System.getProperty("sinkName", "j-micx-sink");
-    private static final boolean SHARE_AUDIO = Boolean.getBoolean("shareAudio");
 
     private static SSLContext createSSLContext() throws Exception {
         String keystorePath = System.getProperty("keystore.path", "keystore.jks");
@@ -70,26 +69,22 @@ public class HostServer {
         WebSocketServer wsServer = new WebSocketServer(new InetSocketAddress(WS_PORT)) {
             private Process paplayProcess = null;
             private OutputStream paplayInput = null;
-            private Process parecProcess = null;
-            private InputStream parecInput = null;
 
             @Override
             public void onOpen(WebSocket conn, ClientHandshake handshake) {
                 System.out.println("Client connected (WebSocket).");
+                startPaplay();
             }
 
             @Override
             public void onClose(WebSocket conn, int code, String reason, boolean remote) {
                 System.out.println("Client disconnected.");
-                cleanup(conn);
+                cleanup();
             }
 
             @Override
             public void onMessage(WebSocket conn, String message) {
-                // Handle JSON commands from client
-                if (message.contains("request_pc_audio") && SHARE_AUDIO) {
-                    startPcAudioCapture(conn);
-                }
+                // Text messages not used
             }
 
             @Override
@@ -117,22 +112,14 @@ public class HostServer {
                 System.out.println("WebSocket server started on port " + WS_PORT);
             }
 
-            private void cleanup(WebSocket conn) {
+            private void cleanup() {
                 if (paplayProcess != null) {
                     paplayProcess.destroy();
                     paplayProcess = null;
                 }
-                if (parecProcess != null) {
-                    parecProcess.destroy();
-                    parecProcess = null;
-                }
                 if (paplayInput != null) {
                     try { paplayInput.close(); } catch (Exception ignored) {}
                     paplayInput = null;
-                }
-                if (parecInput != null) {
-                    try { parecInput.close(); } catch (Exception ignored) {}
-                    parecInput = null;
                 }
             }
 
@@ -154,47 +141,6 @@ public class HostServer {
                     System.err.println("Failed to start paplay: " + e.getMessage());
                 }
             }
-
-            private void startPcAudioCapture(WebSocket conn) {
-                if (parecProcess != null) return; // Already running
-
-                try {
-                    String[] cmd = {
-                        "parec",
-                        "--device", SINK_NAME + ".monitor",
-                        "--raw",
-                        "--format=s16le",
-                        "--rate=44100",
-                        "--channels=1"
-                    };
-                    parecProcess = new ProcessBuilder(cmd).start();
-                    parecInput = parecProcess.getInputStream();
-
-                    System.out.println("Started PC audio capture");
-
-                    // Read PC audio and send to client
-                    Thread captureThread = new Thread(() -> {
-                        byte[] buffer = new byte[4096];
-                        try {
-                            while (parecProcess != null && conn.isOpen()) {
-                                int bytesRead = parecInput.read(buffer);
-                                if (bytesRead > 0) {
-                                    ByteBuffer bb = ByteBuffer.wrap(buffer, 0, bytesRead);
-                                    conn.send(bb);
-                                } else if (bytesRead == -1) {
-                                    break;
-                                }
-                            }
-                        } catch (IOException e) {
-                            System.err.println("PC audio capture error: " + e.getMessage());
-                        }
-                    });
-                    captureThread.start();
-
-                } catch (IOException e) {
-                    System.err.println("Failed to start PC audio capture: " + e.getMessage());
-                }
-            }
         };
 
         wsServer.setWebSocketFactory(new DefaultSSLWebSocketServerFactory(sslContext));
@@ -205,9 +151,6 @@ public class HostServer {
         System.out.println("\n==================================================");
         System.out.println("  SERVER READY");
         System.out.println("  Open on your phone: https://" + ip + ":" + HTTP_PORT);
-        if (SHARE_AUDIO) {
-            System.out.println("  PC Audio Sharing: ENABLED");
-        }
         System.out.println("==================================================\n");
     }
 }
