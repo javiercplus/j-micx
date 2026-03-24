@@ -15,7 +15,7 @@ public class HostServer {
     private static final int WS_PORT = 8444;
     private static final String SINK_NAME = System.getProperty("sinkName", "j-micx-sink");
 
-    // Embedded HTML Page with QR code display
+    // Simple HTML page for mobile audio streaming
     private static final String HTML_PAGE = "<!DOCTYPE html>\n" +
         "<html>\n" +
         "<head>\n" +
@@ -26,24 +26,12 @@ public class HostServer {
         "        button { padding: 20px 40px; font-size: 22px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 15px; }\n" +
         "        .stop { background: #dc3545; }\n" +
         "        .status { margin-top: 20px; font-size: 14px; color: #aaa; }\n" +
-        "        .qr-container { margin: 30px auto; }\n" +
-        "        .qr-text { color: #0ff; margin-top: 15px; font-size: 14px; }\n" +
-        "        .warning { color: #888; font-size: 12px; margin-top: 8px; }\n" +
-        "        .url-display { background: #222; padding: 10px; border-radius: 5px; margin: 15px auto; max-width: 400px; font-family: monospace; }\n" +
         "    </style>\n" +
         "</head>\n" +
         "<body>\n" +
         "    <h1>j-micx Audio Stream</h1>\n" +
         "    <button id=\"btn\" onclick=\"toggleMic()\">Start</button>\n" +
         "    <div id=\"status\" class=\"status\">Ready</div>\n" +
-        "    <div class=\"qr-container\">\n" +
-        "        <h3 style=\"color:#28a745\">Scan to connect from your phone</h3>\n" +
-        "        <!-- QR code will be inserted here by server -->\n" +
-        "        ___QR_PLACEHOLDER___\n" +
-        "        <div class=\"qr-text\">Or open this URL:</div>\n" +
-        "        <div class=\"url-display\">___URL_PLACEHOLDER___</div>\n" +
-        "        <div class=\"warning\">(Accept self-signed certificate warning on phone)</div>\n" +
-        "    </div>\n" +
         "\n" +
         "    <script>\n" +
         "        let socket;\n" +
@@ -166,51 +154,17 @@ public class HostServer {
         }
     }
 
-    // Simple QR code generator using HTML canvas (no external libraries needed)
-    // The QR code is rendered client-side using JavaScript
-    private static String getQRCodeHTML(String url) {
-        return "<canvas id=\"qr\" width=\"200\" height=\"200\" style=\"border:4px solid #28a745;border-radius:10px\"></canvas>" +
-            "<script>" +
-            "// Simple QR-like pattern generator (visual representation)" +
-            "const canvas=document.getElementById('qr');" +
-            "const ctx=canvas.getContext('2d');" +
-            "const size=25;" +
-            "const moduleSize=canvas.width/size;" +
-            "// Generate pattern based on URL hash" +
-            "let hash=0;" +
-            "for(let i=0;i<url.length;i++){hash=((hash<<5)-hash)+url.charCodeAt(i));}" +
-            "// Draw finder patterns" +
-            "function drawFinder(x,y){" +
-            "  ctx.fillStyle='#000';" +
-            "  for(let dy=0;dy<7;dy++)for(let dx=0;dx<7;dx++){" +
-            "    if(dx===0||dx===6||dy===0||dy===6||(dx>=2&&dx<=4&&dy>=2&&dy<=4))" +
-            "      ctx.fillRect((x+dx)*moduleSize,(y+dy)*moduleSize,moduleSize,moduleSize);" +
-            "  }" +
-            "}" +
-            "drawFinder(0,0);drawFinder(size-7,0);drawFinder(0,size-7);" +
-            "// Draw data pattern" +
-            "ctx.fillStyle='#000';" +
-            "for(let y=0;y<size;y++)for(let x=0;x<size;x++){" +
-            "  if(x<9&&y<9||x>=size-8&&y<9||x<9&&y>=size-8)continue;" +
-            "  if(((hash>>(x+y))&1))ctx.fillRect(x*moduleSize,y*moduleSize,moduleSize,moduleSize);" +
-            "}" +
-            "</script>";
-    }
-
     public static void main(String[] args) throws Exception {
         SSLContext sslContext = createSSLContext();
         String serverURL = "https://" + getLocalIP() + ":" + HTTP_PORT + "/";
-        String htmlContent = HTML_PAGE
-            .replace("___QR_PLACEHOLDER___", getQRCodeHTML(serverURL))
-            .replace("___URL_PLACEHOLDER___", serverURL);
 
         // 1. Setup pure HTTPS Server for serving HTML
         HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(HTTP_PORT), 0);
         httpsServer.setHttpsConfigurator(new HttpsConfigurator(sslContext));
 
-        // Serve main HTML page with embedded QR
+        // Serve main HTML page
         httpsServer.createContext("/", exchange -> {
-            byte[] response = htmlContent.getBytes("UTF-8");
+            byte[] response = HTML_PAGE.getBytes("UTF-8");
             exchange.getResponseHeaders().set("Content-Type", "text/html");
             exchange.sendResponseHeaders(200, response.length);
             try (OutputStream os = exchange.getResponseBody()) {

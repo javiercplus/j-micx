@@ -10,6 +10,7 @@
 #endif
 #include "DeviceManager.h"
 #include "ServerManager.h"
+#include "QRCode.h"
 #include <vector>
 #include <string>
 
@@ -161,8 +162,22 @@ int main(int, char**)
 
                     if (serverManager.isRunning()) {
                         ImGui::Spacing();
-                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "Open in browser: %s", serverManager.getServerURL().c_str());
-                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "The web page shows a QR code for phone connection");
+                        ImGui::Separator();
+                        ImGui::Text("Scan QR to connect:");
+                        ImGui::Spacing();
+                        
+                        // Generate and display QR code
+                        std::string url = serverManager.getServerURL();
+                        QRCode qr;
+                        qr.generate(url);
+                        std::string qrText = qr.render();
+                        
+                        // Display QR code with white color for dark background
+                        ImGui::TextColored(ImVec4(1, 1, 1, 1), "%s", qrText.c_str());
+                        
+                        ImGui::Spacing();
+                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", url.c_str());
+                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate on phone)");
                     }
 
                     ImGui::Spacing();
