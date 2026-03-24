@@ -11,29 +11,74 @@
   };
 
   outputs = { self, nixpkgs, flake-utils, imgui }:
+    let
+      # Fetch Java dependencies at evaluation time
+      java-websocket = pkgs: pkgs.fetchurl {
+        url = "https://repo1.maven.org/maven2/org/java-websocket/Java-WebSocket/1.5.3/Java-WebSocket-1.5.3.jar";
+        sha256 = "0gvsbr49lr8ylv4k8gsnd9wyfc4gs5wr15klrmnyfmxnr4fw4vsd";
+      };
+
+      slf4j-api = pkgs: pkgs.fetchurl {
+        url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar";
+        sha256 = "1h512ry8g0nriazg3dqzs6s96502a77drw8vq26nfya97rg5gvyk";
+      };
+
+      slf4j-simple = pkgs: pkgs.fetchurl {
+        url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/1.7.36/slf4j-simple-1.7.36.jar";
+        sha256 = "03y121q18vshi9x1jvx3d85qf41s51qhab8hyjldy96n8gcvwf9g";
+      };
+    in
     flake-utils.lib.eachDefaultSystem (system:
       let
-        pkgs = nixpkgs.legacyPackages.${system};
+        pkgs = import nixpkgs { inherit system; };
 
-        # Fetch Java dependencies at evaluation time (outside sandbox)
-        java-websocket = pkgs.fetchurl {
-          url = "https://repo1.maven.org/maven2/org/java-websocket/Java-WebSocket/1.5.3/Java-WebSocket-1.5.3.jar";
-          sha256 = "0gvsbr49lr8ylv4k8gsnd9wyfc4gs5wr15klrmnyfmxnr4fw4vsd";
-        };
+        # Runtime dependencies - libraries needed at runtime
+        runtimeDeps = with pkgs; [
+          # SDL2
+          SDL2
 
-        slf4j-api = pkgs.fetchurl {
-          url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar";
-          sha256 = "1h512ry8g0nriazg3dqzs6s96502a77drw8vq26nfya97rg5gvyk";
-        };
+          # OpenGL / GLX
+          libGL
+          libglvnd
+          mesa
+          libdrm
 
-        slf4j-simple = pkgs.fetchurl {
-          url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/1.7.36/slf4j-simple-1.7.36.jar";
-          sha256 = "03y121q18vshi9x1jvx3d85qf41s51qhab8hyjldy96n8gcvwf9g";
-        };
+          # X11 libraries
+          libX11
+          libXext
+          libXrandr
+          libXcursor
+          libXi
+          libXinerama
+          libXxf86vm
 
-        # J-micx package - builds from source using make
-        # Uses system libraries at runtime via wrapper script
-        j-micx = pkgs.stdenv.mkDerivation {
+          # Audio - PulseAudio / PipeWire for virtual audio devices
+          libpulseaudio
+          pipewire
+          alsa-lib
+          libjack2
+
+          # System libraries
+          zlib
+          bzip2
+          libxcb
+        ];
+
+        # Build dependencies
+        buildDeps = with pkgs; [
+          pkg-config
+          gcc
+          gnumake
+          jdk17
+          openssl
+          curl
+          gdb
+          clang-tools
+          cppcheck
+        ];
+      in
+      {
+        packages.default = pkgs.stdenv.mkDerivation {
           pname = "j-micx";
           version = "1.0.0";
 
@@ -48,38 +93,19 @@
               !(pkgs.lib.hasSuffix ".o" relPath);
           };
 
-          nativeBuildInputs = with pkgs; [
-            pkg-config
-            gcc
-            jdk17
-            openssl
-          ];
+          nativeBuildInputs = buildDeps ++ [ pkgs.makeWrapper ];
+          buildInputs = runtimeDeps;
 
-          # Build with Nix libraries but run with system libraries
-          buildInputs = with pkgs; [
-            SDL2
-            libGL
-            libglvnd
-            libX11
-            libXext
-            libXrandr
-            libXcursor
-            libXi
-            libXinerama
-            libXxf86vm
-            libdrm
-          ];
-
-          # Copy ImGui and Java dependencies from Nix store
+          # Copy ImGui and Java dependencies
           preConfigure = ''
             echo "Setting up ImGui..."
             cp -r ${imgui} imgui
 
             echo "Setting up Java dependencies..."
             mkdir -p java
-            cp ${java-websocket} java/Java-WebSocket-1.5.3.jar
-            cp ${slf4j-api} java/slf4j-api-1.7.36.jar
-            cp ${slf4j-simple} java/slf4j-simple-1.7.36.jar
+            cp ${java-websocket pkgs} java/Java-WebSocket-1.5.3.jar
+            cp ${slf4j-api pkgs} java/slf4j-api-1.7.36.jar
+            cp ${slf4j-simple pkgs} java/slf4j-simple-1.7.36.jar
 
             echo "Setup complete."
           '';
@@ -95,9 +121,9 @@
             mkdir -p $out/share/j-micx/java
             mkdir -p $out/share/j-micx/config
 
-            # Install main binary
-            cp bin/j-micx $out/bin/j-micx.real
-            chmod +x $out/bin/j-micx.real
+            # Install main binary - rename to .bin
+            cp bin/j-micx $out/bin/j-micx.bin
+            chmod +x $out/bin/j-micx.bin
 
             # Install logica script if exists
             if [ -f bin/logica ]; then
@@ -118,14 +144,15 @@
               cp config/keystore.jks $out/share/j-micx/config/
             fi
 
-            # Create wrapper script that uses system libraries at runtime
-            # This allows using system GPU drivers for GLX
+            # Create wrapper script that uses SYSTEM libraries for GPU drivers
+            # This is critical for GLX to work with host GPU drivers
             cat > $out/bin/j-micx << 'EOF'
 #!/bin/sh
+# J-micx wrapper - uses SYSTEM libraries for GPU drivers and GLX
+# Required for proper graphics acceleration
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-# Use system libraries for GPU drivers and GLX
-export LD_LIBRARY_PATH="/usr/lib:/usr/lib64:/usr/local/lib:/lib:/lib64:/usr/lib/x86_64-linux-gnu"
-exec "$SCRIPT_DIR/j-micx.real" "$@"
+export LD_LIBRARY_PATH="/usr/lib:/usr/lib64:/usr/local/lib:/lib:/lib64:/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+exec "$SCRIPT_DIR/j-micx.bin" "$@"
 EOF
             chmod +x $out/bin/j-micx
 
@@ -147,48 +174,23 @@ EOF
           };
         };
 
-        # Development shell with all dependencies
-        devShell = pkgs.mkShell {
-          buildInputs = with pkgs; [
-            # C/C++ toolchain
-            gcc
-            gdb
-            pkg-config
-            make
-            cmake
+        apps.default = flake-utils.lib.mkApp {
+          drv = self.packages.${system}.default;
+          exePath = "/bin/j-micx";
+        };
 
-            # Libraries
-            SDL2
-            libGL
-            libglvnd
-            glu
-            libX11
-            libXext
-            libXrandr
-            libXcursor
-            libXi
-            libXinerama
-
-            # Java
-            jdk17
-            maven
-
-            # OpenSSL for keystore generation
-            openssl
-
-            # Development tools
-            git
-            clang-tools
-            cppcheck
-
-            # HTTP client for downloading dependencies
-            curl
-
-            # Xvfb for headless testing
-            xorg.xvfb-run
+        # Development shell
+        devShells.default = pkgs.mkShell {
+          nativeBuildInputs = buildDeps;
+          buildInputs = runtimeDeps ++ [
+            pkgs.stdenv.cc.cc.lib
+            pkgs.xvfb-run
           ];
 
           shellHook = ''
+            export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath runtimeDeps}:$LD_LIBRARY_PATH"
+            export PATH="${pkgs.lib.makeBinPath [ pkgs.jdk17 ]}:$PATH"
+
             echo "=============================================="
             echo "J-micx Development Environment"
             echo "=============================================="
@@ -202,20 +204,12 @@ EOF
             echo "  xvfb-run ./bin/j-micx     - Run headless"
             echo "  java -cp java:java/*.jar HostServer  - Run Java server"
             echo ""
-            echo "Versions:"
+            echo "Environment:"
             echo "  Java: $(java -version 2>&1 | head -1)"
             echo "  GCC:  $(gcc --version | head -1)"
             echo "  SDL2: $(pkg-config --modversion sdl2)"
             echo "=============================================="
           '';
-        };
-      in
-      {
-        packages.default = j-micx;
-        devShells.default = devShell;
-        apps.default = {
-          type = "app";
-          program = "${j-micx}/bin/j-micx";
         };
       }
     );

@@ -1,21 +1,21 @@
 { pkgs ? import <nixpkgs> {} }:
 
+# J-micx Development Shell
+# Provides all dependencies for building and running j-micx
+
 pkgs.mkShell {
   name = "j-micx-dev";
 
+  # Runtime dependencies - same as flake.nix
   buildInputs = with pkgs; [
-    # C/C++ toolchain
-    gcc
-    gdb
-    pkg-config
-    make
-    cmake
-
-    # Libraries - SDL2 y OpenGL
+    # SDL2
     SDL2
+
+    # OpenGL / GLX
     libGL
     libglvnd
-    glu
+    mesa
+    libdrm
 
     # X11 libraries
     libX11
@@ -25,26 +25,57 @@ pkgs.mkShell {
     libXi
     libXinerama
     libXxf86vm
-    libdrm
+    xorg.libxcb
+
+    # Audio - PulseAudio / PipeWire for virtual audio devices
+    libpulseaudio
+    pipewire
+    alsa-lib
+    libjack2
+
+    # System libraries
+    zlib
+    bzip2
+
+    # C/C++ toolchain
+    gcc
+    gdb
+    pkg-config
+    gnumake
+    cmake
 
     # Java
     jdk17
     maven
 
-    # OpenSSL para keystore
+    # OpenSSL for keystore
     openssl
 
-    # Herramientas de desarrollo
+    # Development tools
     git
     clang-tools
     cppcheck
     curl
 
-    # Utilidades para testing
+    # Xvfb for headless testing
     xorg.xvfb-run
   ];
 
+  # Extra libraries for C++ runtime
+  inputsFrom = [ pkgs.stdenv.cc.cc.lib ];
+
   shellHook = ''
+    # Set library path for runtime
+    export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
+      SDL2 libGL libglvnd mesa libdrm
+      libX11 libXext libXrandr libXcursor libXi libXinerama libXxf86vm
+      libpulseaudio pipewire alsa-lib libjack2
+      zlib bzip2
+    ])}:$LD_LIBRARY_PATH"
+
+    # Add Java to PATH
+    export PATH="${pkgs.lib.makeBinPath [ pkgs.jdk17 ]}:$PATH"
+
     echo "=============================================="
     echo "J-micx Development Environment"
     echo "=============================================="
