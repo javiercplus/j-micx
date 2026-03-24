@@ -7,6 +7,8 @@
 #include <iostream>
 #include <vector>
 #include <string.h>
+#include <libgen.h>
+#include <linux/limits.h>
 
 ServerManager::ServerManager() : m_running(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
 
@@ -33,18 +35,31 @@ bool ServerManager::start() {
 
         // Run the Java server
         // Add Java-WebSocket and slf4j jars to the classpath
-        std::string cp = ".:Java-WebSocket-1.5.3.jar:slf4j-api-1.7.36.jar:slf4j-simple-1.7.36.jar";
+        // Get the directory where the executable is located
+        char exePath[PATH_MAX];
+        ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+        std::string javaDir = ".";
+        if (len != -1) {
+            exePath[len] = '\0';
+            char* dir = dirname(exePath);
+            javaDir = std::string(dir) + "/..";
+        }
+        
+        std::string cp = javaDir + "/java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
+        std::string keystorePath = javaDir + "/config/keystore.jks";
         std::string sinkArg = "-DsinkName=" + m_sinkName;
+        std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 
         char* args[] = {
-            (char*)"java", 
-            (char*)sinkArg.c_str(), 
-            (char*)"-cp", 
-            (char*)cp.c_str(), 
-            (char*)"HostServer", 
+            (char*)"java",
+            (char*)keystoreArg.c_str(),
+            (char*)sinkArg.c_str(),
+            (char*)"-cp",
+            (char*)cp.c_str(),
+            (char*)"HostServer",
             NULL
         };
-        
+
         execvp("java", args);
         perror("execvp java");
         exit(1);

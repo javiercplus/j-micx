@@ -11,7 +11,7 @@ CONFIG_DIR = config
 BIN_DIR = bin
 
 # Installation paths
-PREFIX = /usr/local
+PREFIX ?= /usr/local
 BINDIR = $(PREFIX)/bin
 CONFDIR = $(PREFIX)/share/j-micx
 
@@ -52,16 +52,50 @@ endif
 ## BUILD RULES
 ##---------------------------------------------------------------------
 
-$(BUILD_DIR)/%.o: src/%.cpp | $(BUILD_DIR)
+.PHONY: all clean install uninstall setup java_server cpp_server help
+
+# Default target - build everything
+all: $(BIN_DIR)/$(EXE) java_server
+	@echo "=============================================="
+	@echo "Build complete for $(ECHO_MESSAGE)"
+	@echo "=============================================="
+	@echo "Executable: $(BIN_DIR)/$(EXE)"
+	@echo "Java Server: $(JAVA_DIR)/HostServer.class"
+	@echo "Keystore: $(CONFIG_DIR)/keystore.jks"
+	@echo "=============================================="
+
+# C++ Executable
+$(BIN_DIR)/$(EXE): $(OBJS) | $(BIN_DIR)
+	$(CXX) -o $@ $(OBJS) $(CXXFLAGS) $(LIBS)
+
+$(BUILD_DIR)/main.o: src/main.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/%.o: %.cpp | $(BUILD_DIR)
+$(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/%.o: $(IMGUI_DIR)/%.cpp | $(BUILD_DIR)
+$(BUILD_DIR)/ServerManager.o: src/ServerManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/%.o: $(IMGUI_DIR)/backends/%.cpp | $(BUILD_DIR)
+$(BUILD_DIR)/imgui.o: $(IMGUI_DIR)/imgui.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_demo.o: $(IMGUI_DIR)/imgui_demo.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_draw.o: $(IMGUI_DIR)/imgui_draw.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_tables.o: $(IMGUI_DIR)/imgui_tables.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_widgets.o: $(IMGUI_DIR)/imgui_widgets.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_impl_sdl2.o: $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/imgui_impl_opengl3.o: $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR):
@@ -70,16 +104,12 @@ $(BUILD_DIR):
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
-all: java_server $(BIN_DIR)/$(EXE)
-	@echo Build complete for $(ECHO_MESSAGE)
-
-$(BIN_DIR)/$(EXE): $(OBJS) | $(BIN_DIR)
-	$(CXX) -o $@ $(OBJS) $(CXXFLAGS) $(LIBS)
-
-# --- JAVA SERVER RULES ---
+# Java Server
 java_server: $(JAVA_DIR)/HostServer.class $(CONFIG_DIR)/keystore.jks
+	@echo "Java server build complete."
 
-$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java
+$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
+	@echo "Compiling Java server..."
 	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
@@ -87,9 +117,12 @@ $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	openssl pkcs12 -export -in $(CONFIG_DIR)/cert.pem -inkey $(CONFIG_DIR)/key.pem -out $(CONFIG_DIR)/keystore.p12 -name jmic -password pass:password
 	keytool -importkeystore -deststorepass password -destkeypass password -destkeystore $(CONFIG_DIR)/keystore.jks -srckeystore $(CONFIG_DIR)/keystore.p12 -srcstoretype PKCS12 -srcstorepass password -alias jmic -noprompt
 
-# --- INSTALL / UNINSTALL ---
+# Install
 install: all
+	@echo ""
+	@echo "=============================================="
 	@echo "Installing to $(PREFIX)..."
+	@echo "=============================================="
 	mkdir -p $(BINDIR)
 	mkdir -p $(CONFDIR)
 	cp $(BIN_DIR)/$(EXE) $(BINDIR)/
@@ -97,22 +130,63 @@ install: all
 	cp -r $(JAVA_DIR)/*.jar $(CONFDIR)/
 	cp $(JAVA_DIR)/HostServer.class $(CONFDIR)/
 	cp $(CONFIG_DIR)/keystore.jks $(CONFDIR)/
+	@echo ""
+	@echo "=============================================="
 	@echo "Installation complete."
+	@echo "=============================================="
 	@echo "Run the GUI: $(BINDIR)/$(EXE)"
 	@echo "Run the Java server: java -cp $(CONFDIR):$(CONFDIR)/*.jar HostServer"
 	@echo "Setup virtual devices: $(BINDIR)/j-micx-setup"
+	@echo "=============================================="
 
+# Uninstall
 uninstall:
+	@echo ""
+	@echo "=============================================="
 	@echo "Uninstalling from $(PREFIX)..."
+	@echo "=============================================="
 	rm -f $(BINDIR)/$(EXE)
 	rm -f $(BINDIR)/j-micx-setup
 	rm -rf $(CONFDIR)
+	@echo ""
+	@echo "=============================================="
 	@echo "Uninstallation complete."
+	@echo "=============================================="
 
+# Clean
 clean:
-	rm -rf $(BUILD_DIR) $(BIN_DIR)/$(EXE) $(CONFIG_DIR)/keystore.p12 $(CONFIG_DIR)/keystore.jks $(JAVA_DIR)/HostServer.class
+	@echo "Cleaning build artifacts..."
+	rm -rf $(BUILD_DIR)
+	rm -f $(BIN_DIR)/$(EXE)
+	rm -f $(CONFIG_DIR)/keystore.p12
+	rm -f $(CONFIG_DIR)/keystore.jks
+	rm -f $(JAVA_DIR)/HostServer.class
+	@echo "Clean complete."
 
+# Setup ImGui
 setup:
 	git clone https://github.com/ocornut/imgui.git
 
-.PHONY: all clean install uninstall setup java_server
+# Help
+help:
+	@echo "=============================================="
+	@echo "j-micx Build System"
+	@echo "=============================================="
+	@echo ""
+	@echo "Targets:"
+	@echo "  all          - Build C++ executable and Java server (default)"
+	@echo "  java_server  - Build only the Java server"
+	@echo "  clean        - Remove all build artifacts"
+	@echo "  install      - Install to $(PREFIX)"
+	@echo "  uninstall    - Remove installed files"
+	@echo "  setup        - Clone ImGui repository"
+	@echo "  help         - Show this help message"
+	@echo ""
+	@echo "Variables:"
+	@echo "  PREFIX       - Installation prefix (default: /usr/local)"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make                    - Build everything"
+	@echo "  make PREFIX=/opt/local  - Build with custom prefix"
+	@echo "  make install            - Build and install"
+	@echo "=============================================="

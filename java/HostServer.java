@@ -129,8 +129,9 @@ public class HostServer {
         "</html>";
 
     private static SSLContext createSSLContext() throws Exception {
+        String keystorePath = System.getProperty("keystore.path", "keystore.jks");
         KeyStore ks = KeyStore.getInstance("JKS");
-        try (InputStream ksIs = new FileInputStream("keystore.jks")) {
+        try (InputStream ksIs = new FileInputStream(keystorePath)) {
             ks.load(ksIs, "password".toCharArray());
         }
         KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");

@@ -1,10 +1,11 @@
 # Build artifacts
 build/
+bin/j-micx
 bin/plug-j-gui
 *.o
 
-# Java compiled files
-java/*.class
+# Java compiled files (kept for Nix build, remove for pure source)
+# java/*.class
 
 # Config (generated)
 config/keystore.jks
@@ -23,3 +24,7 @@ Thumbs.db
 
 # ImGui
 imgui/
+
+# Nix
+result/
+result-*
