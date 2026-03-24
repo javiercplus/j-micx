@@ -32,6 +32,7 @@
         };
 
         # J-micx package - builds from source using make
+        # Uses system libraries at runtime via wrapper script
         j-micx = pkgs.stdenv.mkDerivation {
           pname = "j-micx";
           version = "1.0.0";
@@ -50,11 +51,11 @@
           nativeBuildInputs = with pkgs; [
             pkg-config
             gcc
-            makeWrapper
             jdk17
             openssl
           ];
 
+          # Build with Nix libraries but run with system libraries
           buildInputs = with pkgs; [
             SDL2
             libGL
@@ -94,24 +95,39 @@
             mkdir -p $out/share/j-micx/java
             mkdir -p $out/share/j-micx/config
 
-            cp bin/j-micx $out/bin/j-micx
-            chmod +x $out/bin/j-micx
+            # Install main binary
+            cp bin/j-micx $out/bin/j-micx.real
+            chmod +x $out/bin/j-micx.real
 
+            # Install logica script if exists
             if [ -f bin/logica ]; then
               cp bin/logica $out/bin/j-micx-setup
               chmod +x $out/bin/j-micx-setup
             fi
 
+            # Install Java files
             cp java/*.jar $out/share/j-micx/java/ || true
             if [ -f java/HostServer.class ]; then
               cp java/HostServer.class $out/share/j-micx/java/
             fi
 
+            # Install config files
             cp config/cert.pem $out/share/j-micx/config/ 2>/dev/null || true
             cp config/key.pem $out/share/j-micx/config/ 2>/dev/null || true
             if [ -f config/keystore.jks ]; then
               cp config/keystore.jks $out/share/j-micx/config/
             fi
+
+            # Create wrapper script that uses system libraries at runtime
+            # This allows using system GPU drivers for GLX
+            cat > $out/bin/j-micx << 'EOF'
+#!/bin/sh
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# Use system libraries for GPU drivers and GLX
+export LD_LIBRARY_PATH="/usr/lib:/usr/lib64:/usr/local/lib:/lib:/lib64:/usr/lib/x86_64-linux-gnu"
+exec "$SCRIPT_DIR/j-micx.real" "$@"
+EOF
+            chmod +x $out/bin/j-micx
 
             # Create wrapper script for Java server
             cat > $out/bin/j-micx-server << 'EOF'
@@ -146,6 +162,12 @@ EOF
             libGL
             libglvnd
             glu
+            libX11
+            libXext
+            libXrandr
+            libXcursor
+            libXi
+            libXinerama
 
             # Java
             jdk17
@@ -161,6 +183,9 @@ EOF
 
             # HTTP client for downloading dependencies
             curl
+
+            # Xvfb for headless testing
+            xorg.xvfb-run
           ];
 
           shellHook = ''
@@ -174,6 +199,7 @@ EOF
             echo ""
             echo "Run the application:"
             echo "  ./bin/j-micx              - Run GUI"
+            echo "  xvfb-run ./bin/j-micx     - Run headless"
             echo "  java -cp java:java/*.jar HostServer  - Run Java server"
             echo ""
             echo "Versions:"
