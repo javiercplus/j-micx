@@ -62,6 +62,9 @@
           zlib
           bzip2
           libxcb
+
+          # QR Code library
+          qrencode
         ];
 
         # Build dependencies

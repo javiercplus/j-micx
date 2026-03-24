@@ -173,7 +173,7 @@ int main(int, char**)
                         
                         // Display QR code module by module
                         int qrSize = qr.getSize();
-                        float moduleSize = 10.0f;
+                        float moduleSize = 8.0f;
                         
                         // Draw QR code using ImGui drawing
                         ImDrawList* drawList = ImGui::GetWindowDrawList();

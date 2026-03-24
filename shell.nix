@@ -47,6 +47,9 @@ if hasNixpkgs then
       zlib
       bzip2
 
+      # QR Code library
+      qrencode
+
       # C/C++ toolchain
       gcc
       gdb

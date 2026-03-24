@@ -27,7 +27,8 @@ LINUX_GL_LIBS = -lGL
 
 # Include Paths
 CXXFLAGS = -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -Iinclude
-CXXFLAGS += -g -Wall -Wformat
+CXXFLAGS += -g -Wall -Wformat `pkg-config --cflags sdl2`
+CXXFLAGS += `pkg-config --cflags libqrencode`
 
 LIBS =
 
@@ -38,6 +39,7 @@ LIBS =
 ifeq ($(UNAME_S), Linux)
 	ECHO_MESSAGE = "Linux"
 	LIBS += $(LINUX_GL_LIBS) -ldl `pkg-config --libs sdl2` -lpthread
+	LIBS += `pkg-config --libs libqrencode`
 	CXXFLAGS += `pkg-config --cflags sdl2`
 endif
 
