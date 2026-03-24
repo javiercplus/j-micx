@@ -150,19 +150,18 @@ int main(int, char**)
                     ImGui::Separator();
                     ImGui::Spacing();
 
-                    // Two columns
+                    // Two column layout
                     float width = ImGui::GetContentRegionAvail().x;
                     float leftWidth = width * 0.45f;
 
                     ImGui::Columns(2, "HostServerColumns", false);
                     ImGui::SetColumnWidth(0, leftWidth);
 
-                    // Left column - Controls
+                    // Left column - Controls and status
                     ImGui::Text("Server Control:");
-                    ImGui::Separator();
                     ImGui::Spacing();
 
-                    float buttonHeight = 55.0f;
+                    float buttonHeight = 50.0f;
                     float buttonWidth = ImGui::GetColumnWidth() - 20;
                     if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(buttonWidth, buttonHeight))) {
                         if (serverManager.isRunning()) serverManager.stop();
@@ -176,22 +175,25 @@ int main(int, char**)
                     if (serverManager.isRunning()) {
                         ImGui::Spacing();
                         ImGui::Separator();
-                        ImGui::Text("URL:");
+                        ImGui::Text("Connection Info:");
                         ImGui::Spacing();
-                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "%s", serverManager.getServerURL().c_str());
+                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());
+                        ImGui::TextWrapped("Open this URL on your phone browser or scan the QR code");
+                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate warning)");
                     }
 
                     ImGui::NextColumn();
 
-                    // Right column - QR
-                    ImGui::Text("Scan QR to Connect:");
-                    ImGui::Separator();
-                    ImGui::Spacing();
-
+                    // Right column - QR Code
                     if (serverManager.isRunning()) {
+                        ImGui::Text("Scan to Connect:");
+                        ImGui::Spacing();
+
+                        // Generate QR code
                         std::string url = serverManager.getServerURL();
                         QRCode qr;
                         if (qr.generate(url)) {
+                            // Center QR in column
                             int qrSize = qr.getSize();
                             float moduleSize = 10.0f;
                             float qrPixelSize = qrSize * moduleSize;
@@ -201,17 +203,18 @@ int main(int, char**)
 
                             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
 
+                            // Draw QR code with white background and black modules (standard QR)
                             ImDrawList* drawList = ImGui::GetWindowDrawList();
                             ImVec2 cursorPos = ImGui::GetCursorScreenPos();
 
-                            // White background
+                            // Draw WHITE background first
                             drawList->AddRectFilled(
-                                ImVec2(cursorPos.x - 10, cursorPos.y - 10),
-                                ImVec2(cursorPos.x + qrPixelSize + 10, cursorPos.y + qrPixelSize + 10),
+                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
                                 IM_COL32(255, 255, 255, 255)
                             );
 
-                            // Black modules
+                            // Draw BLACK QR modules
                             for (int y = 0; y < qrSize; y++) {
                                 for (int x = 0; x < qrSize; x++) {
                                     if (qr.getModule(x, y)) {
@@ -222,15 +225,25 @@ int main(int, char**)
                                 }
                             }
 
+                            // Draw border
+                            drawList->AddRect(
+                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                                IM_COL32(0, 0, 0, 255),
+                                0,
+                                0,
+                                2.0f
+                            );
+
+                            // Move cursor down
                             ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                         }
                     } else {
-                        ImGui::Dummy(ImVec2(200, 250));
-                        ImGui::Text("Start server to show QR");
+                        ImGui::Text("Start server to show QR code");
+                        ImGui::Dummy(ImVec2(200, 200));
                     }
 
                     ImGui::Columns(1);
-
                     ImGui::EndTabItem();
                 }
 
@@ -241,7 +254,7 @@ int main(int, char**)
                     ImGui::Spacing();
 
                     float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-                    ImGui::BeginChild("LogRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
+                    ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
 
                     const auto& history = serverManager.getHistory();
                     for (const auto& line : history) {
