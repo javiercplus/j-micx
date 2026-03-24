@@ -175,6 +175,21 @@ int main(int, char**)
                     if (serverManager.isRunning()) {
                         ImGui::Spacing();
                         ImGui::Separator();
+                        
+                        // PC Audio Sharing Toggle
+                        float toggleHeight = 45.0f;
+                        bool sharingAudio = serverManager.isSharingAudio();
+                        if (ImGui::Button(sharingAudio ? "STOP PC AUDIO" : "SHARE PC AUDIO", ImVec2(buttonWidth, toggleHeight))) {
+                            serverManager.toggleShareAudio();
+                        }
+                        
+                        ImGui::Spacing();
+                        ImVec4 audioColor = sharingAudio ? ImVec4(0, 1, 0, 1) : ImVec4(1, 0.5f, 0, 1);
+                        ImGui::TextColored(audioColor, "PC Audio: %s", sharingAudio ? "SHARING" : "OFF");
+                        ImGui::TextWrapped("Stream PC audio to your phone");
+                        
+                        ImGui::Spacing();
+                        ImGui::Separator();
                         ImGui::Text("Connection Info:");
                         ImGui::Spacing();
                         ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());

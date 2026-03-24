@@ -16,20 +16,26 @@ public:
     void stop();
     bool isRunning() const;
 
-    std::string getOutput(); // Gets new output since last call
+    std::string getOutput();
     const std::vector<std::string>& getHistory() const;
 
     void setSinkName(const std::string& name);
     
+    // PC Audio Sharing
+    bool isSharingAudio() const { return m_sharingAudio; }
+    void toggleShareAudio();
+    void setShareAudio(bool share);
+    
     // Server info
     std::string getLocalIP() const;
     int getHttpPort() const { return 8443; }
-    std::string getServerURL() const; // Returns HTTPS URL for browser
+    std::string getServerURL() const;
 
 private:
     void readProcessOutput();
 
     std::atomic<bool> m_running;
+    std::atomic<bool> m_sharingAudio;
     pid_t m_pid;
     std::thread m_readThread;
 

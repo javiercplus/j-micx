@@ -17,10 +17,18 @@
 #include <thread>
 #include <chrono>
 
-ServerManager::ServerManager() : m_running(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
+ServerManager::ServerManager() : m_running(false), m_sharingAudio(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
 
 ServerManager::~ServerManager() {
     stop();
+}
+
+void ServerManager::toggleShareAudio() {
+    m_sharingAudio = !m_sharingAudio;
+}
+
+void ServerManager::setShareAudio(bool share) {
+    m_sharingAudio = share;
 }
 
 bool ServerManager::start() {
@@ -62,11 +70,13 @@ bool ServerManager::start() {
         std::string keystorePath = javaDir + "/config/keystore.jks";
         std::string sinkArg = "-DsinkName=" + m_sinkName;
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
+        std::string shareAudioArg = "-DshareAudio=" + std::string(m_sharingAudio ? "true" : "false");
 
         char* args[] = {
             (char*)"java",
             (char*)keystoreArg.c_str(),
             (char*)sinkArg.c_str(),
+            (char*)shareAudioArg.c_str(),
             (char*)"-cp",
             (char*)cp.c_str(),
             (char*)"HostServer",
