@@ -65,6 +65,8 @@
             libXcursor
             libXi
             libXinerama
+            libXxf86vm
+            libdrm
           ];
 
           # Copy ImGui and Java dependencies from Nix store
