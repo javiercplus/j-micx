@@ -200,8 +200,8 @@ std::string ServerManager::getLocalIP() const {
     return std::string(inet_ntoa(local.sin_addr));
 }
 
-std::string ServerManager::getQRData() const {
-    // Returns the HTTPS URL for QR code scanning
+std::string ServerManager::getServerURL() const {
+    // Returns the HTTPS URL for browser access
     std::string ip = getLocalIP();
     return "https://" + ip + ":" + std::to_string(getHttpPort()) + "/";
 }

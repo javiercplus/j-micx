@@ -16,7 +16,7 @@ BINDIR = $(PREFIX)/bin
 CONFDIR = $(PREFIX)/share/j-micx
 
 # Source Paths
-SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/QRCode.cpp
+SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 
@@ -77,9 +77,6 @@ $(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)
 $(BUILD_DIR)/ServerManager.o: src/ServerManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/QRCode.o: src/QRCode.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
-
 $(BUILD_DIR)/imgui.o: $(IMGUI_DIR)/imgui.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
@@ -111,9 +108,9 @@ $(BIN_DIR):
 java_server: $(JAVA_DIR)/HostServer.class $(CONFIG_DIR)/keystore.jks
 	@echo "Java server build complete."
 
-$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
+$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/core-3.3.0.jar $(JAVA_DIR)/javase-3.3.0.jar
 	@echo "Compiling Java server..."
-	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
+	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar:$(JAVA_DIR)/core-3.3.0.jar:$(JAVA_DIR)/javase-3.3.0.jar $(JAVA_DIR)/HostServer.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."

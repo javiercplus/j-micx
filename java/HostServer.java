@@ -8,6 +8,11 @@ import org.java_websocket.server.DefaultSSLWebSocketServerFactory;
 import org.java_websocket.server.WebSocketServer;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 public class HostServer {
 
@@ -15,7 +20,7 @@ public class HostServer {
     private static final int WS_PORT = 8444;
     private static final String SINK_NAME = System.getProperty("sinkName", "j-micx-sink");
 
-    // Embedded HTML Page
+    // Embedded HTML Page with QR code display
     private static final String HTML_PAGE = "<!DOCTYPE html>\n" +
         "<html>\n" +
         "<head>\n" +
@@ -26,12 +31,21 @@ public class HostServer {
         "        button { padding: 20px 40px; font-size: 22px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 15px; }\n" +
         "        .stop { background: #dc3545; }\n" +
         "        .status { margin-top: 20px; font-size: 14px; color: #aaa; }\n" +
+        "        .qr-container { margin: 30px auto; max-width: 320px; }\n" +
+        "        .qr-container img { border: 4px solid #28a745; border-radius: 10px; }\n" +
+        "        .qr-text { color: #0ff; margin-top: 15px; font-size: 14px; }\n" +
+        "        .warning { color: #888; font-size: 12px; margin-top: 8px; }\n" +
         "    </style>\n" +
         "</head>\n" +
         "<body>\n" +
         "    <h1>j-micx Audio Stream</h1>\n" +
         "    <button id=\"btn\" onclick=\"toggleMic()\">Start</button>\n" +
         "    <div id=\"status\" class=\"status\">Ready</div>\n" +
+        "    <div class=\"qr-container\">\n" +
+        "        <img src=\"/qr.png\" alt=\"Scan to connect\" width=\"300\" height=\"300\">\n" +
+        "        <div class=\"qr-text\">Scan QR to connect from another device</div>\n" +
+        "        <div class=\"warning\">(Accept self-signed certificate warning)</div>\n" +
+        "    </div>\n" +
         "\n" +
         "    <script>\n" +
         "        let socket;\n" +
@@ -154,12 +168,24 @@ public class HostServer {
         }
     }
 
+    // Generate QR code as PNG bytes
+    private static byte[] generateQRCode(String text, int size) throws WriterException, IOException {
+        QRCodeWriter qrWriter = new QRCodeWriter();
+        BitMatrix matrix = qrWriter.encode(text, BarcodeFormat.QR_CODE, size, size);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        MatrixToImageWriter.writeToStream(matrix, "PNG", baos);
+        return baos.toByteArray();
+    }
+
     public static void main(String[] args) throws Exception {
         SSLContext sslContext = createSSLContext();
+        String serverURL = "https://" + getLocalIP() + ":" + HTTP_PORT + "/";
 
         // 1. Setup pure HTTPS Server for serving HTML
         HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(HTTP_PORT), 0);
         httpsServer.setHttpsConfigurator(new HttpsConfigurator(sslContext));
+
+        // Serve main HTML page
         httpsServer.createContext("/", exchange -> {
             byte[] response = HTML_PAGE.getBytes("UTF-8");
             exchange.getResponseHeaders().set("Content-Type", "text/html");
@@ -168,6 +194,28 @@ public class HostServer {
                 os.write(response);
             }
         });
+
+        // Serve QR code image
+        httpsServer.createContext("/qr.png", exchange -> {
+            try {
+                byte[] qrData = generateQRCode(serverURL, 300);
+                exchange.getResponseHeaders().set("Content-Type", "image/png");
+                exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+                exchange.sendResponseHeaders(200, qrData.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(qrData);
+                }
+            } catch (Exception e) {
+                String error = "Error generating QR: " + e.getMessage();
+                byte[] response = error.getBytes();
+                exchange.getResponseHeaders().set("Content-Type", "text/plain");
+                exchange.sendResponseHeaders(500, response.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(response);
+                }
+            }
+        });
+
         httpsServer.setExecutor(null);
         httpsServer.start();
 

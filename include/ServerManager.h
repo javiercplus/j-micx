@@ -21,10 +21,10 @@ public:
 
     void setSinkName(const std::string& name);
     
-    // QR Code functionality
+    // Server info
     std::string getLocalIP() const;
     int getHttpPort() const { return 8443; }
-    std::string getQRData() const; // Returns URL for QR code
+    std::string getServerURL() const; // Returns HTTPS URL for browser
 
 private:
     void readProcessOutput();
