@@ -93,6 +93,76 @@ bool ServerManager::start() {
     return false;
 }
 
+bool ServerManager::startWithPCAudio() {
+    if (m_running) return false;
+
+    // Kill any existing Java server on port 8443
+    system("pkill -f 'java.*HostServer' 2>/dev/null || true");
+
+    // Small delay to ensure port is freed
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    int pipefds[2];
+    if (pipe(pipefds) == -1) return false;
+
+    m_pid = fork();
+    if (m_pid == 0) {
+        // Child process
+        close(pipefds[0]); // Close read end
+        dup2(pipefds[1], STDOUT_FILENO);
+        dup2(pipefds[1], STDERR_FILENO);
+        close(pipefds[1]);
+
+        // Create new process group to kill children later
+        setpgid(0, 0);
+
+        // Run the NEW Java server for PC audio sharing
+        // Get the directory where the executable is located
+        char exePath[PATH_MAX];
+        ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+        std::string javaDir = ".";
+        if (len != -1) {
+            exePath[len] = '\0';
+            char* dir = dirname(exePath);
+            javaDir = std::string(dir) + "/..";
+        }
+
+        // NEW jar for PC audio sharing
+        std::string cp = javaDir + "/java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
+        std::string keystorePath = javaDir + "/config/keystore.jks";
+        std::string sinkArg = "-DsinkName=" + m_sinkName;
+        std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
+
+        char* args[] = {
+            (char*)"java",
+            (char*)keystoreArg.c_str(),
+            (char*)sinkArg.c_str(),
+            (char*)"-cp",
+            (char*)cp.c_str(),
+            (char*)"HostServerPC",  // NEW class name
+            NULL
+        };
+
+        execvp("java", args);
+        perror("execvp java");
+        exit(1);
+    } else if (m_pid > 0) {
+        // Parent process
+        close(pipefds[1]); // Close write end
+        m_pipeFd = pipefds[0];
+
+        // Set non-blocking read
+        int flags = fcntl(m_pipeFd, F_GETFL, 0);
+        fcntl(m_pipeFd, F_SETFL, flags | O_NONBLOCK);
+
+        m_running = true;
+        m_readThread = std::thread(&ServerManager::readProcessOutput, this);
+        return true;
+    }
+
+    return false;
+}
+
 void ServerManager::stop() {
     if (!m_running) return;
 

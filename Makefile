@@ -109,13 +109,19 @@ $(BUILD_DIR):
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
-# Java Server
-java_server: $(JAVA_DIR)/HostServer.class $(CONFIG_DIR)/keystore.jks
-	@echo "Java server build complete."
+# Java Servers (TWO SEPARATE SERVERS)
+java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFIG_DIR)/keystore.jks
+	@echo "Java servers build complete."
+	@echo "  - HostServer.class: Mic only (original)"
+	@echo "  - HostServerPC.class: Mic + PC audio (new)"
 
 $(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
-	@echo "Compiling Java server..."
+	@echo "Compiling Java server (mic only)..."
 	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
+
+$(JAVA_DIR)/HostServerPC.class: $(JAVA_DIR)/HostServerPC.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
+	@echo "Compiling Java server (PC audio sharing)..."
+	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServerPC.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."

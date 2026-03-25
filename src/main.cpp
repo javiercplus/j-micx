@@ -161,11 +161,26 @@ int main(int, char**)
                     ImGui::Text("Server Control:");
                     ImGui::Spacing();
 
+                    // Share Sound Checkbox
+                    static bool shareSound = false;
+                    ImGui::Checkbox("Share Sound", &shareSound);
+                    if (shareSound) {
+                        ImGui::SameLine();
+                        ImGui::TextColored(ImVec4(1, 1, 0, 1), "(Desktop audio will be streamed to phone)");
+                    }
+                    ImGui::Spacing();
+
                     float buttonHeight = 50.0f;
                     float buttonWidth = ImGui::GetColumnWidth() - 20;
                     if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(buttonWidth, buttonHeight))) {
                         if (serverManager.isRunning()) serverManager.stop();
-                        else serverManager.start();
+                        else {
+                            if (shareSound) {
+                                serverManager.startWithPCAudio();
+                            } else {
+                                serverManager.start();
+                            }
+                        }
                     }
 
                     ImGui::Spacing();

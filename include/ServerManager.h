@@ -12,7 +12,8 @@ public:
     ServerManager();
     ~ServerManager();
 
-    bool start();
+    bool start();  // Original: mic only
+    bool startWithPCAudio();  // New: mic + PC audio
     void stop();
     bool isRunning() const;
 
