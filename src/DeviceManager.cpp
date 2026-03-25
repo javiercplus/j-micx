@@ -4,8 +4,8 @@
 #include <iostream>
 #include <cstring>
 
-DeviceManager::DeviceManager() 
-    : m_isActive(false), m_nullSinkId(-1), m_remapSourceId(-1) 
+DeviceManager::DeviceManager()
+    : m_isActive(false), m_linkDevices(false), m_nullSinkId(-1), m_remapSourceId(-1)
 {
     std::strncpy(m_sinkName, "plug-j-sink", sizeof(m_sinkName));
     std::strncpy(m_sourceName, "plug-j-mic", sizeof(m_sourceName));
@@ -42,10 +42,20 @@ void DeviceManager::toggleDevice() {
         try {
              m_nullSinkId = std::stoi(outSink);
         } catch (...) {
-             return; 
+             return;
         }
 
-        std::string cmdCreateSource = "pactl load-module module-remap-source master=" + std::string(m_sinkName) + ".monitor source_name=" + std::string(m_sourceName) + " source_properties=device.description=\"" + std::string(m_sourceName) + "\"";
+        // If linkDevices is true, create remap-source from sink.monitor
+        // If false, create independent source
+        std::string masterDevice;
+        if (m_linkDevices) {
+            masterDevice = std::string(m_sinkName) + ".monitor";
+        } else {
+            // Use a different master or create a separate null-sink for source
+            masterDevice = std::string(m_sourceName) + ".monitor";
+        }
+        
+        std::string cmdCreateSource = "pactl load-module module-remap-source master=" + masterDevice + " source_name=" + std::string(m_sourceName) + " source_properties=device.description=\"" + std::string(m_sourceName) + "\"";
         std::string outSource = execCmd(cmdCreateSource.c_str());
         try {
             m_remapSourceId = std::stoi(outSource);
@@ -55,7 +65,7 @@ void DeviceManager::toggleDevice() {
              m_nullSinkId = -1;
              return;
         }
-        
+
         m_isActive = true;
     } else {
         // Deactivate
@@ -70,5 +80,16 @@ void DeviceManager::toggleDevice() {
              m_nullSinkId = -1;
         }
         m_isActive = false;
+    }
+}
+
+void DeviceManager::setLinkDevices(bool link) {
+    if (m_linkDevices != link) {
+        m_linkDevices = link;
+        // If active, restart devices to apply change
+        if (m_isActive) {
+            toggleDevice(); // Deactivate
+            toggleDevice(); // Activate with new setting
+        }
     }
 }

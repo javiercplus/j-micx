@@ -14,10 +14,112 @@
 #include <vector>
 #include <string>
 
+// Material Dark Color Palette (Purple Accent)
+#define COL_BASE        ImVec4(0.1294f, 0.1373f, 0.1608f, 1.0f)    // #212129
+#define COL_SURFACE0    ImVec4(0.1804f, 0.1922f, 0.2196f, 1.0f)   // #2e3138
+#define COL_SURFACE1    ImVec4(0.2392f, 0.2549f, 0.2902f, 1.0f)   // #3d414a
+#define COL_SURFACE2    ImVec4(0.3020f, 0.3216f, 0.3647f, 1.0f)   // #4d525d
+#define COL_TEXT        ImVec4(0.9020f, 0.9098f, 0.9333f, 1.0f)   // #e6e8ee
+#define COL_SUBTEXT     ImVec4(0.6275f, 0.6510f, 0.6902f, 1.0f)   // #a0a6b0
+#define COL_BLUE        ImVec4(0.3294f, 0.5882f, 0.9294f, 1.0f)   // #5496ed (info)
+#define COL_LAVENDER    ImVec4(0.6784f, 0.7098f, 0.8392f, 1.0f)   // #adb5d6 (headers)
+#define COL_SAPPHIRE    ImVec4(0.2745f, 0.6784f, 0.8784f, 1.0f)   // #46ade0 (links)
+#define COL_TEAL        ImVec4(0.3176f, 0.7686f, 0.7294f, 1.0f)   // #51c4ba
+#define COL_GREEN       ImVec4(0.3098f, 0.7294f, 0.4392f, 1.0f)   // #4fba70 (success)
+#define COL_GREEN_HOVER ImVec4(0.25f, 0.62f, 0.35f, 1.0f)         // Hover darker
+#define COL_YELLOW      ImVec4(0.9020f, 0.7686f, 0.3451f, 1.0f)   // #e6c458 (warning)
+#define COL_PEACH       ImVec4(0.9020f, 0.6196f, 0.4196f, 1.0f)   // #e69f6b
+#define COL_RED         ImVec4(0.8784f, 0.3882f, 0.4392f, 1.0f)   // #e06370 (error)
+#define COL_RED_HOVER   ImVec4(0.75f, 0.28f, 0.35f, 1.0f)         // Hover darker
+#define COL_PURPLE      ImVec4(0.6196f, 0.4392f, 0.9020f, 1.0f)   // #9e70e6 (primary accent)
+#define COL_PURPLE_HOVER ImVec4(0.52f, 0.34f, 0.80f, 1.0f)        // Hover darker
+#define COL_PINK        ImVec4(0.8784f, 0.4392f, 0.7294f, 1.0f)   // #e070ba
+
+void SetupMaterialDarkStyle() {
+    ImGuiStyle& style = ImGui::GetStyle();
+    style = ImGuiStyle();
+    
+    // Base colors
+    style.Colors[ImGuiCol_WindowBg] = COL_BASE;
+    style.Colors[ImGuiCol_PopupBg] = COL_SURFACE0;
+    style.Colors[ImGuiCol_Border] = ImVec4(0, 0, 0, 0);
+    style.Colors[ImGuiCol_FrameBg] = COL_SURFACE1;
+    style.Colors[ImGuiCol_FrameBgHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_FrameBgActive] = COL_PURPLE;
+    style.Colors[ImGuiCol_TitleBg] = COL_SURFACE0;
+    style.Colors[ImGuiCol_TitleBgActive] = COL_PURPLE;
+    style.Colors[ImGuiCol_TitleBgCollapsed] = COL_SURFACE0;
+    style.Colors[ImGuiCol_MenuBarBg] = COL_SURFACE0;
+    style.Colors[ImGuiCol_ScrollbarBg] = COL_BASE;
+    style.Colors[ImGuiCol_ScrollbarGrab] = COL_SURFACE1;
+    style.Colors[ImGuiCol_ScrollbarGrabHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_ScrollbarGrabActive] = COL_PURPLE;
+    style.Colors[ImGuiCol_CheckMark] = COL_GREEN;
+    style.Colors[ImGuiCol_SliderGrab] = COL_PURPLE;
+    style.Colors[ImGuiCol_SliderGrabActive] = COL_PINK;
+    style.Colors[ImGuiCol_Button] = COL_SURFACE1;
+    style.Colors[ImGuiCol_ButtonHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_ButtonActive] = COL_PINK;
+    style.Colors[ImGuiCol_Header] = COL_SURFACE1;
+    style.Colors[ImGuiCol_HeaderHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_HeaderActive] = COL_PINK;
+    style.Colors[ImGuiCol_Separator] = COL_SURFACE1;
+    style.Colors[ImGuiCol_SeparatorHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_SeparatorActive] = COL_PINK;
+    style.Colors[ImGuiCol_ResizeGrip] = COL_SURFACE1;
+    style.Colors[ImGuiCol_ResizeGripHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_ResizeGripActive] = COL_PINK;
+    style.Colors[ImGuiCol_Tab] = COL_SURFACE1;
+    style.Colors[ImGuiCol_TabHovered] = COL_PURPLE;
+    style.Colors[ImGuiCol_TabActive] = COL_PURPLE;
+    style.Colors[ImGuiCol_TabUnfocused] = COL_SURFACE0;
+    style.Colors[ImGuiCol_TabUnfocusedActive] = COL_SURFACE1;
+    style.Colors[ImGuiCol_PlotLines] = COL_BLUE;
+    style.Colors[ImGuiCol_PlotLinesHovered] = COL_PINK;
+    style.Colors[ImGuiCol_PlotHistogram] = COL_PURPLE;
+    style.Colors[ImGuiCol_PlotHistogramHovered] = COL_PINK;
+    style.Colors[ImGuiCol_Text] = COL_TEXT;
+    style.Colors[ImGuiCol_TextDisabled] = COL_SUBTEXT;
+    style.Colors[ImGuiCol_TextSelectedBg] = COL_PURPLE;
+    style.Colors[ImGuiCol_NavHighlight] = COL_PURPLE;
+    style.Colors[ImGuiCol_NavWindowingHighlight] = COL_PURPLE;
+    style.Colors[ImGuiCol_NavWindowingDimBg] = ImVec4(0, 0, 0, 0.5f);
+    style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0, 0, 0, 0.6f);
+    
+    // Material Design spacing
+    style.WindowPadding = ImVec2(16, 16);
+    style.FramePadding = ImVec2(14, 10);
+    style.CellPadding = ImVec2(8, 6);
+    style.ItemSpacing = ImVec2(12, 10);
+    style.ItemInnerSpacing = ImVec2(8, 8);
+    style.IndentSpacing = 20;
+    style.ScrollbarSize = 12;
+    style.GrabMinSize = 14;
+    
+    // Rounded corners
+    style.WindowRounding = 12;
+    style.ChildRounding = 12;
+    style.FrameRounding = 8;
+    style.PopupRounding = 12;
+    style.ScrollbarRounding = 8;
+    style.GrabRounding = 8;
+    style.TabRounding = 8;
+    
+    // No borders
+    style.WindowBorderSize = 0;
+    style.ChildBorderSize = 0;
+    style.PopupBorderSize = 0;
+    style.FrameBorderSize = 0;
+    style.TabBorderSize = 0;
+    
+    // Alignment
+    style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
+    style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
+}
+
 int main(int, char**)
 {
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0)
-    {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0) {
         printf("Error: %s\n", SDL_GetError());
         return -1;
     }
@@ -45,12 +147,13 @@ int main(int, char**)
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    SDL_WindowFlags window_flags = (SDL_WindowFlags)(SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-    // Updated window size: 600x600 for better QR display
-    SDL_Window* window = SDL_CreateWindow("J-micx Manager", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 600, 600, window_flags);
-    if (window == nullptr)
-    {
-        printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
+    
+    SDL_Window* window = SDL_CreateWindow("J-micx Manager", 
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
+        600, 580, 
+        SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (window == nullptr) {
+        printf("Error: %s\n", SDL_GetError());
         return -1;
     }
 
@@ -63,235 +166,297 @@ int main(int, char**)
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-
-    ImGui::StyleColorsDark();
-
+    
+    // Load Roboto font from resources folder
+    io.FontDefault = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
+    if (!io.FontDefault) {
+        // Fallback to default if not found
+        io.FontDefault = io.Fonts->AddFontDefault();
+        printf("Warning: Could not load Roboto font, using default\n");
+    }
+    
+    // Initialize backends FIRST
     ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
     ImGui_ImplOpenGL3_Init(glsl_version);
+    
+    // Load Roboto Bold for buttons after context is initialized
+    ImFont* fontBold = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
+    io.Fonts->Build();
+    
+    // Then setup Material Dark style
+    SetupMaterialDarkStyle();
 
-    ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-
+    ImVec4 clear_color = COL_BASE;
     DeviceManager deviceManager;
     ServerManager serverManager;
     bool scrollToBottom = true;
+    bool shareSound = false;
 
     bool done = false;
-    while (!done)
-    {
+    while (!done) {
         SDL_Event event;
-        while (SDL_PollEvent(&event))
-        {
+        while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
-            if (event.type == SDL_QUIT)
+            if (event.type == SDL_QUIT) done = true;
+            if (event.type == SDL_WINDOWEVENT && 
+                event.window.event == SDL_WINDOWEVENT_CLOSE && 
+                event.window.windowID == SDL_GetWindowID(window)) {
                 done = true;
-            if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE && event.window.windowID == SDL_GetWindowID(window))
-                done = true;
+            }
         }
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame();
         ImGui::NewFrame();
 
-        {
-            // Full window UI
-            ImGui::SetNextWindowPos(ImVec2(0, 0));
-            ImGui::SetNextWindowSize(io.DisplaySize);
-            ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus;
+        // Main window
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(io.DisplaySize);
+        ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | 
+                                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
+        
+        ImGui::Begin("J-micx Manager", nullptr, flags);
+        
+        // Header
+        ImGui::PushStyleColor(ImGuiCol_Text, COL_LAVENDER);
+        ImGui::Text("J-micx Manager  |  High Quality Audio Streaming");
+        ImGui::PopStyleColor();
+        ImGui::Separator();
+        ImGui::Spacing();
 
-            ImGui::Begin("Device Manager", nullptr, flags);
+        // Tabs
+        if (ImGui::BeginTabBar("MainTabs")) {
+            
+            // ===== AUDIO DRIVER TAB =====
+            if (ImGui::BeginTabItem("Audio Driver")) {
+                ImGui::Spacing();
+                
+                // Sink Name
+                ImGui::Text("Sink Name:");
+                ImGui::PushItemWidth(-1);
+                ImGui::InputText("##SinkName", deviceManager.getSinkName(), 128);
+                ImGui::PopItemWidth();
+                ImGui::Spacing();
 
-            if (ImGui::BeginTabBar("MainTabs")) {
-                if (ImGui::BeginTabItem("Audio Driver")) {
-                    ImGui::Spacing();
-                    ImGui::TextWrapped("Virtual Audio Configuration");
-                    ImGui::Separator();
-                    ImGui::Spacing();
+                // Source Name
+                ImGui::Text("Source Name:");
+                ImGui::PushItemWidth(-1);
+                ImGui::InputText("##SourceName", deviceManager.getSourceName(), 128);
+                ImGui::PopItemWidth();
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
 
-                    ImGui::Text("Sink Name:");
-                    ImGui::PushItemWidth(-1);
-                    ImGui::InputText("##SinkName", deviceManager.getSinkName(), 128);
-                    ImGui::PopItemWidth();
-
-                    ImGui::Spacing();
-
-                    ImGui::Text("Source Name:");
-                    ImGui::PushItemWidth(-1);
-                    ImGui::InputText("##SourceName", deviceManager.getSourceName(), 128);
-                    ImGui::PopItemWidth();
-
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::Spacing();
-
-                    float buttonHeight = 50.0f;
-                    if (ImGui::Button(deviceManager.isActive() ? "DRIVER OFF" : "DRIVER ON", ImVec2(-1, buttonHeight)))
-                    {
-                       deviceManager.toggleDevice();
-                    }
-
-                    ImGui::Spacing();
-
-                    ImVec4 statusColor = deviceManager.isActive() ? ImVec4(0, 1, 0, 1) : ImVec4(1, 0, 0, 1);
-                    ImGui::TextColored(statusColor, "Status: %s", deviceManager.isActive() ? "ACTIVE" : "INACTIVE");
-
-                     if (deviceManager.isActive()) {
-                        ImGui::Spacing();
-                        ImGui::Separator();
-                        ImGui::Text("IDs:");
-                        ImGui::Text("Sink: %d", deviceManager.getNullSinkId());
-                        ImGui::Text("Source: %d", deviceManager.getRemapSourceId());
-                    }
-                    ImGui::EndTabItem();
+                // Link Checkbox
+                static bool linkDevices = deviceManager.isLinkDevices();
+                if (ImGui::Checkbox("Link Sink to Source", &linkDevices)) {
+                    deviceManager.setLinkDevices(linkDevices);
                 }
-
-                if (ImGui::BeginTabItem("Host Server")) {
-                    ImGui::Spacing();
-                    ImGui::Text("Phone Server Management");
-                    ImGui::Separator();
-                    ImGui::Spacing();
-
-                    // Two column layout
-                    float width = ImGui::GetContentRegionAvail().x;
-                    float leftWidth = width * 0.45f;
-
-                    ImGui::Columns(2, "HostServerColumns", false);
-                    ImGui::SetColumnWidth(0, leftWidth);
-
-                    // Left column - Controls and status
-                    ImGui::Text("Server Control:");
-                    ImGui::Spacing();
-
-                    // Share Sound Checkbox
-                    static bool shareSound = false;
-                    ImGui::Checkbox("Share Sound", &shareSound);
-                    if (shareSound) {
-                        ImGui::SameLine();
-                        ImGui::TextColored(ImVec4(1, 1, 0, 1), "(Desktop audio will be streamed to phone)");
-                    }
-                    ImGui::Spacing();
-
-                    float buttonHeight = 50.0f;
-                    float buttonWidth = ImGui::GetColumnWidth() - 20;
-                    if (ImGui::Button(serverManager.isRunning() ? "STOP SERVER" : "START SERVER", ImVec2(buttonWidth, buttonHeight))) {
-                        if (serverManager.isRunning()) serverManager.stop();
-                        else {
-                            if (shareSound) {
-                                serverManager.startWithPCAudio();
-                            } else {
-                                serverManager.start();
-                            }
-                        }
-                    }
-
-                    ImGui::Spacing();
-                    ImVec4 srvColor = serverManager.isRunning() ? ImVec4(0, 1, 0, 1) : ImVec4(1, 1, 0, 1);
-                    ImGui::TextColored(srvColor, "Status: %s", serverManager.isRunning() ? "RUNNING" : "STOPPED");
-
-                    if (serverManager.isRunning()) {
-                        ImGui::Spacing();
-                        ImGui::Separator();
-                        ImGui::Text("Connection Info:");
-                        ImGui::Spacing();
-                        ImGui::TextColored(ImVec4(0, 1, 1, 1), "URL: %s", serverManager.getServerURL().c_str());
-                        ImGui::TextWrapped("Open this URL on your phone browser or scan the QR code");
-                        ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "(Accept self-signed certificate warning)");
-                    }
-
-                    ImGui::NextColumn();
-
-                    // Right column - QR Code
-                    if (serverManager.isRunning()) {
-                        ImGui::Text("Scan to Connect:");
-                        ImGui::Spacing();
-
-                        // Generate QR code
-                        std::string url = serverManager.getServerURL();
-                        QRCode qr;
-                        if (qr.generate(url)) {
-                            // Center QR in column
-                            int qrSize = qr.getSize();
-                            float moduleSize = 10.0f;
-                            float qrPixelSize = qrSize * moduleSize;
-                            float availWidth = ImGui::GetContentRegionAvail().x;
-                            float offsetX = (availWidth - qrPixelSize) / 2.0f;
-                            if (offsetX < 0) offsetX = 0;
-
-                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
-
-                            // Draw QR code with white background and black modules (standard QR)
-                            ImDrawList* drawList = ImGui::GetWindowDrawList();
-                            ImVec2 cursorPos = ImGui::GetCursorScreenPos();
-
-                            // Draw WHITE background first
-                            drawList->AddRectFilled(
-                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
-                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                                IM_COL32(255, 255, 255, 255)
-                            );
-
-                            // Draw BLACK QR modules
-                            for (int y = 0; y < qrSize; y++) {
-                                for (int x = 0; x < qrSize; x++) {
-                                    if (qr.getModule(x, y)) {
-                                        ImVec2 p1(cursorPos.x + x * moduleSize, cursorPos.y + y * moduleSize);
-                                        ImVec2 p2(p1.x + moduleSize, p1.y + moduleSize);
-                                        drawList->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 255));
-                                    }
-                                }
-                            }
-
-                            // Draw border
-                            drawList->AddRect(
-                                ImVec2(cursorPos.x - 8, cursorPos.y - 8),
-                                ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                                IM_COL32(0, 0, 0, 255),
-                                0,
-                                0,
-                                2.0f
-                            );
-
-                            // Move cursor down
-                            ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
-                        }
-                    } else {
-                        ImGui::Text("Start server to show QR code");
-                        ImGui::Dummy(ImVec2(200, 200));
-                    }
-
-                    ImGui::Columns(1);
-                    ImGui::EndTabItem();
+                if (linkDevices) {
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_GREEN, "(Audio routes to Source)");
+                } else {
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_YELLOW, "(Independent devices)");
                 }
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
 
-                if (ImGui::BeginTabItem("Terminal Log")) {
-                    ImGui::Spacing();
-                    ImGui::Text("Server Output Log:");
-                    ImGui::Separator();
-                    ImGui::Spacing();
-
-                    float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-                    ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
-
-                    const auto& history = serverManager.getHistory();
-                    for (const auto& line : history) {
-                        ImGui::TextUnformatted(line.c_str());
+                // Driver Button
+                if (deviceManager.isActive()) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_RED);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_RED_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));  // Pure white
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("DRIVER OFF", ImVec2(-1, 50))) {
+                        deviceManager.toggleDevice();
                     }
-
-                    if (scrollToBottom || ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
-                        ImGui::SetScrollHereY(1.0f);
-                    scrollToBottom = false;
-
-                    ImGui::EndChild();
-                    ImGui::EndTabItem();
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
+                } else {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_GREEN);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_GREEN_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));  // Pure white
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("DRIVER ON", ImVec2(-1, 50))) {
+                        deviceManager.toggleDevice();
+                    }
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
                 }
-                ImGui::EndTabBar();
+                ImGui::Spacing();
+
+                // Status
+                ImGui::Separator();
+                ImGui::Spacing();
+                if (deviceManager.isActive()) {
+                    ImGui::TextColored(COL_GREEN, "Status: ACTIVE");
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_SUBTEXT, "|");
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_BLUE, "Sink: %d", deviceManager.getNullSinkId());
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_SUBTEXT, "|");
+                    ImGui::SameLine();
+                    ImGui::TextColored(COL_BLUE, "Source: %d", deviceManager.getRemapSourceId());
+                } else {
+                    ImGui::TextColored(COL_RED, "Status: INACTIVE");
+                }
+                
+                ImGui::EndTabItem();
             }
 
-            ImGui::End();
+            // ===== HOST SERVER TAB =====
+            if (ImGui::BeginTabItem("Host Server")) {
+                ImGui::Spacing();
+                
+                // Share Sound Checkbox
+                ImGui::Checkbox("Share PC Audio", &shareSound);
+                if (shareSound) {
+                    ImGui::TextColored(COL_PINK, "Desktop audio will stream to phone");
+                }
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                // Server Button
+                if (serverManager.isRunning()) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_RED);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_RED_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));  // Pure white
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("STOP SERVER", ImVec2(-1, 50))) {
+                        serverManager.stop();
+                    }
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
+                } else {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_GREEN);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_GREEN_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));  // Pure white
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("START SERVER", ImVec2(-1, 50))) {
+                        if (shareSound) {
+                            serverManager.startWithPCAudio();
+                        } else {
+                            serverManager.start();
+                        }
+                    }
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
+                }
+                ImGui::Spacing();
+
+                // Status
+                ImGui::Separator();
+                ImGui::Spacing();
+                if (serverManager.isRunning()) {
+                    ImGui::TextColored(COL_GREEN, "Status: RUNNING");
+                    ImGui::Spacing();
+                    ImGui::TextColored(COL_SAPPHIRE, "URL: %s", serverManager.getServerURL().c_str());
+                    ImGui::TextWrapped("Open this URL on your phone browser");
+                    ImGui::TextColored(COL_SUBTEXT, "(Accept self-signed certificate)");
+                } else {
+                    ImGui::TextColored(COL_YELLOW, "Status: STOPPED");
+                }
+                
+                // QR Code
+                if (serverManager.isRunning()) {
+                    ImGui::Spacing();
+                    ImGui::Separator();
+                    ImGui::Spacing();
+                    ImGui::TextColored(COL_LAVENDER, "Scan to Connect:");
+                    ImGui::Spacing();
+
+                    std::string url = serverManager.getServerURL();
+                    QRCode qr;
+                    if (qr.generate(url)) {
+                        int qrSize = qr.getSize();
+                        float moduleSize = 10;
+                        float qrPixelSize = qrSize * moduleSize;
+                        float availWidth = ImGui::GetContentRegionAvail().x;
+                        float offsetX = (availWidth - qrPixelSize) / 2;
+                        if (offsetX < 0) offsetX = 0;
+                        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offsetX);
+
+                        ImDrawList* drawList = ImGui::GetWindowDrawList();
+                        ImVec2 cursorPos = ImGui::GetCursorScreenPos();
+
+                        // White background
+                        drawList->AddRectFilled(
+                            ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                            ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                            IM_COL32(255, 255, 255, 255), 8);
+
+                        // Black QR modules
+                        for (int y = 0; y < qrSize; y++) {
+                            for (int x = 0; x < qrSize; x++) {
+                                if (qr.getModule(x, y)) {
+                                    ImVec2 p1(cursorPos.x + x * moduleSize, cursorPos.y + y * moduleSize);
+                                    ImVec2 p2(p1.x + moduleSize, p1.y + moduleSize);
+                                    drawList->AddRectFilled(p1, p2, IM_COL32(0, 0, 0, 255));
+                                }
+                            }
+                        }
+
+                        // Mauve border
+                        drawList->AddRect(
+                            ImVec2(cursorPos.x - 8, cursorPos.y - 8),
+                            ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
+                            IM_COL32(203, 166, 247, 255), 8, 0, 3);
+
+                        ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
+                    }
+                }
+                
+                ImGui::EndTabItem();
+            }
+
+            // ===== TERMINAL LOG TAB =====
+            if (ImGui::BeginTabItem("Terminal Log")) {
+                ImGui::Spacing();
+                ImGui::TextColored(COL_LAVENDER, "Server Output Log:");
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
+                ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true);
+
+                const auto& history = serverManager.getHistory();
+                for (const auto& line : history) {
+                    if (line.find("READY") != std::string::npos || 
+                        line.find("started") != std::string::npos ||
+                        line.find("connected") != std::string::npos) {
+                        ImGui::TextColored(COL_GREEN, "%s", line.c_str());
+                    } else if (line.find("Error") != std::string::npos || 
+                               line.find("failed") != std::string::npos) {
+                        ImGui::TextColored(COL_RED, "%s", line.c_str());
+                    } else if (line.find("disconnected") != std::string::npos ||
+                               line.find("closed") != std::string::npos) {
+                        ImGui::TextColored(COL_YELLOW, "%s", line.c_str());
+                    } else {
+                        ImGui::TextUnformatted(line.c_str());
+                    }
+                }
+
+                if (scrollToBottom || ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
+                    ImGui::SetScrollHereY(1.0f);
+                scrollToBottom = false;
+
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+            
+            ImGui::EndTabBar();
         }
 
+        ImGui::End();
+
+        // Render
         ImGui::Render();
         glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
-        glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w, clear_color.z * clear_color.w, clear_color.w);
+        glClearColor(clear_color.x, clear_color.y, clear_color.z, clear_color.w);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         SDL_GL_SwapWindow(window);

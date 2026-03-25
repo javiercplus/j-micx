@@ -57,13 +57,14 @@ endif
 .PHONY: all clean install uninstall setup java_server cpp_server help
 
 # Default target - build everything
-all: $(BIN_DIR)/$(EXE) java_server
+all: $(BIN_DIR)/$(EXE) java_server copy_resources
 	@echo "=============================================="
 	@echo "Build complete for $(ECHO_MESSAGE)"
 	@echo "=============================================="
 	@echo "Executable: $(BIN_DIR)/$(EXE)"
 	@echo "Java Server: $(JAVA_DIR)/HostServer.class"
 	@echo "Keystore: $(CONFIG_DIR)/keystore.jks"
+	@echo "Resources: $(BIN_DIR)/resources/"
 	@echo "=============================================="
 
 # C++ Executable
@@ -109,6 +110,13 @@ $(BUILD_DIR):
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
 
+# Copy resources (fonts, etc)
+copy_resources: | $(BIN_DIR)
+	@echo "Copying resources..."
+	mkdir -p $(BIN_DIR)/resources/font
+	cp -r resources/font/* $(BIN_DIR)/resources/font/ 2>/dev/null || true
+	@echo "Resources copied to $(BIN_DIR)/resources/"
+
 # Java Servers (TWO SEPARATE SERVERS)
 java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFIG_DIR)/keystore.jks
 	@echo "Java servers build complete."
@@ -141,6 +149,8 @@ install: all
 	cp -r $(JAVA_DIR)/*.jar $(CONFDIR)/
 	cp $(JAVA_DIR)/HostServer.class $(CONFDIR)/
 	cp $(CONFIG_DIR)/keystore.jks $(CONFDIR)/
+	mkdir -p $(CONFDIR)/resources/font
+	cp -r resources/font/* $(CONFDIR)/resources/font/ 2>/dev/null || true
 	@echo ""
 	@echo "=============================================="
 	@echo "Installation complete."
