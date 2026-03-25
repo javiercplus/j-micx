@@ -9,7 +9,7 @@ public:
 
     void toggleDevice();
     bool isActive() const { return m_isActive; }
-    
+
     void setLinkDevices(bool link);
     bool isLinkDevices() const { return m_linkDevices; }
 

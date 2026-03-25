@@ -57,12 +57,12 @@ endif
 .PHONY: all clean install uninstall setup java_server cpp_server help appimage
 
 # Default target - build everything
-all: $(BIN_DIR)/$(EXE) java_server copy_resources
+all: $(BIN_DIR)/$(EXE) java_server copy_resources copy_java_to_bin
 	@echo "=============================================="
 	@echo "Build complete for $(ECHO_MESSAGE)"
 	@echo "=============================================="
 	@echo "Executable: $(BIN_DIR)/$(EXE)"
-	@echo "Java Server: $(JAVA_DIR)/HostServer.class"
+	@echo "Java Server: $(BIN_DIR)/java/HostServer.class"
 	@echo "Keystore: $(CONFIG_DIR)/keystore.jks"
 	@echo "Resources: $(BIN_DIR)/resources/"
 	@echo "=============================================="
@@ -117,6 +117,14 @@ copy_resources: | $(BIN_DIR)
 	cp -r resources/font/* $(BIN_DIR)/resources/font/ 2>/dev/null || true
 	@echo "Resources copied to $(BIN_DIR)/resources/"
 
+# Copy Java files to bin (for portable execution)
+copy_java_to_bin: | $(BIN_DIR)
+	@echo "Copying Java files to bin..."
+	mkdir -p $(BIN_DIR)/java
+	cp $(JAVA_DIR)/*.jar $(BIN_DIR)/java/
+	cp $(JAVA_DIR)/*.class $(BIN_DIR)/java/
+	@echo "Java files copied to $(BIN_DIR)/java/"
+
 # Java Servers (TWO SEPARATE SERVERS)
 java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFIG_DIR)/keystore.jks
 	@echo "Java servers build complete."
@@ -146,8 +154,8 @@ install: all
 	mkdir -p $(CONFDIR)
 	cp $(BIN_DIR)/$(EXE) $(BINDIR)/
 	cp $(BIN_DIR)/logica $(BINDIR)/j-micx-setup
-	cp -r $(JAVA_DIR)/*.jar $(CONFDIR)/
-	cp $(JAVA_DIR)/HostServer.class $(CONFDIR)/
+	cp -r $(BIN_DIR)/java/*.jar $(CONFDIR)/
+	cp $(BIN_DIR)/java/*.class $(CONFDIR)/
 	cp $(CONFIG_DIR)/keystore.jks $(CONFDIR)/
 	mkdir -p $(CONFDIR)/resources/font
 	cp -r resources/font/* $(CONFDIR)/resources/font/ 2>/dev/null || true
@@ -179,10 +187,11 @@ clean:
 	@echo "Cleaning build artifacts..."
 	rm -rf $(BUILD_DIR)
 	rm -f $(BIN_DIR)/$(EXE)
+	rm -rf $(BIN_DIR)/java
+	rm -rf $(BIN_DIR)/resources
 	rm -f $(CONFIG_DIR)/keystore.p12
 	rm -f $(CONFIG_DIR)/keystore.jks
-	rm -f $(JAVA_DIR)/HostServer.class
-	rm -rf $(BIN_DIR)/resources
+	rm -f $(JAVA_DIR)/*.class
 	@echo "Clean complete."
 
 

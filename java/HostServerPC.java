@@ -413,6 +413,7 @@ public class HostServerPC {
         System.out.println("  PC Audio -> Phone: plug-j-sink.monitor");
         System.out.println("  Phone Mic -> PC: plug-j-mic");
         System.out.println("  Thread Pool: CachedExecutor");
+
         System.out.println("==================================================\n");
     }
 

@@ -54,7 +54,7 @@ void DeviceManager::toggleDevice() {
             // Use a different master or create a separate null-sink for source
             masterDevice = std::string(m_sourceName) + ".monitor";
         }
-        
+
         std::string cmdCreateSource = "pactl load-module module-remap-source master=" + masterDevice + " source_name=" + std::string(m_sourceName) + " source_properties=device.description=\"" + std::string(m_sourceName) + "\"";
         std::string outSource = execCmd(cmdCreateSource.c_str());
         try {
