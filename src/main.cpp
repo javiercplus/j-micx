@@ -14,6 +14,9 @@
 #include "QRCode.h"
 #include <vector>
 #include <string>
+#include <unistd.h>
+#include <linux/limits.h>
+#include <libgen.h>
 
 // Global texture for logo
 static GLuint g_logoTexture = 0;
@@ -193,15 +196,41 @@ int main(int, char**)
         return -1;
     }
 
+    // Get the directory where the executable/AppImage is located
+    char exePath[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+    std::string baseDir = ".";
+    if (len != -1) {
+        exePath[len] = '\0';
+        char* dir = dirname(exePath);
+        baseDir = std::string(dir);
+        
+        // Check if running from AppImage
+        bool isAppImage = (baseDir.find("/usr/bin") != std::string::npos || 
+                          baseDir.find("/AppDir") != std::string::npos);
+        
+        if (isAppImage) {
+            // AppImage: /usr/bin -> /usr/share/j-micx
+            baseDir = baseDir + "/../share/j-micx";
+        } else {
+            // Standard: bin -> resources at same level
+            baseDir = baseDir + "/..";
+        }
+    }
+    
+    std::string logoPath = baseDir + "/resources/brand/logo.png";
+    std::string fontPath = baseDir + "/resources/font/roboto.ttf";
+
     // Load and set window icon
     int imgFlags = IMG_INIT_PNG;
     if (IMG_Init(imgFlags) & imgFlags) {
-        SDL_Surface* icon = IMG_Load("resources/brand/logo.png");
+        SDL_Surface* icon = IMG_Load(logoPath.c_str());
         if (icon) {
             SDL_SetWindowIcon(window, icon);
             SDL_FreeSurface(icon);
+            printf("[INFO] Logo loaded from: %s\n", logoPath.c_str());
         } else {
-            printf("Warning: Could not load logo.png: %s\n", IMG_GetError());
+            printf("Warning: Could not load logo.png: %s (tried: %s)\n", IMG_GetError(), logoPath.c_str());
         }
     } else {
         printf("Warning: Could not initialize SDL_image: %s\n", IMG_GetError());
@@ -217,12 +246,12 @@ int main(int, char**)
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
-    // Load Roboto font from resources folder
-    io.FontDefault = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
+    // Load Roboto font from resources folder (use absolute path)
+    io.FontDefault = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
     if (!io.FontDefault) {
         // Fallback to default if not found
         io.FontDefault = io.Fonts->AddFontDefault();
-        printf("Warning: Could not load Roboto font, using default\n");
+        printf("Warning: Could not load Roboto font (tried: %s), using default\n", fontPath.c_str());
     }
 
     // Initialize backends FIRST
@@ -230,11 +259,11 @@ int main(int, char**)
     ImGui_ImplOpenGL3_Init(glsl_version);
 
     // Load Roboto Bold for buttons after context is initialized
-    ImFont* fontBold = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
+    ImFont* fontBold = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
     io.Fonts->Build();
 
-    // Load logo texture for About tab
-    g_logoTexture = LoadTextureFromFile("resources/brand/logo.png");
+    // Load logo texture for About tab (use absolute path)
+    g_logoTexture = LoadTextureFromFile(logoPath.c_str());
 
     // Then setup Material Dark style
     SetupMaterialDarkStyle();

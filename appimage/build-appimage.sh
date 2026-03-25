@@ -1,14 +1,6 @@
 #!/bin/bash
 # AppImage build script for j-micx using linuxdeploy
-#
-# This script creates a standalone AppImage that includes:
-# - j-micx GUI executable
-# - Java server files
-# - All required dependencies
-#
-# Requirements:
-# - linuxdeploy (https://github.com/linuxdeploy/linuxdeploy)
-# - linuxdeploy-plugin-appimage (optional, for AppImage format)
+# Includes bundled JRE for complete portability
 
 set -e
 
@@ -59,6 +51,31 @@ fi
 cp "$PROJECT_DIR/bin/java/"*.jar "$APPDIR/usr/share/j-micx/java/" 2>/dev/null || true
 cp "$PROJECT_DIR/bin/java/"*.class "$APPDIR/usr/share/j-micx/java/" 2>/dev/null || true
 
+# Bundle JRE (download if not present)
+JRE_DIR="$APPIMAGE_DIR/jre"
+JRE_AVAILABLE=false
+if [ ! -d "$JRE_DIR" ]; then
+    echo ""
+    echo "Downloading JRE (portable Java)..."
+    mkdir -p "$JRE_DIR"
+
+    # Download Eclipse Temurin OpenJDK (portable, no installer needed)
+    JRE_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.2%2B13/OpenJDK21U-jre_x64_linux_hotspot_21.0.2_13.tar.gz"
+    curl -L "$JRE_URL" -o "$APPIMAGE_DIR/jre.tar.gz"
+    tar xzf "$APPIMAGE_DIR/jre.tar.gz" -C "$JRE_DIR" --strip-components=1
+    rm "$APPIMAGE_DIR/jre.tar.gz"
+
+    if [ $? -eq 0 ] && [ -f "$JRE_DIR/bin/java" ]; then
+        echo "JRE downloaded and extracted"
+        JRE_AVAILABLE=true
+    else
+        echo "Warning: Could not download JRE, will use system Java"
+        rm -rf "$JRE_DIR"
+    fi
+else
+    JRE_AVAILABLE=true
+fi
+
 # Copy config files
 cp "$PROJECT_DIR/config/"*.pem "$APPDIR/usr/share/j-micx/config/" 2>/dev/null || true
 cp "$PROJECT_DIR/config/keystore.jks" "$APPDIR/usr/share/j-micx/config/" 2>/dev/null || true
@@ -68,14 +85,11 @@ cp -r "$PROJECT_DIR/bin/resources/font/"* "$APPDIR/usr/share/j-micx/resources/fo
 cp "$PROJECT_DIR/resources/brand/logo.png" "$APPDIR/usr/share/j-micx/resources/brand/" 2>/dev/null || true
 
 # Resize logo to 64x64 for icon (required by linuxdeploy)
-# Try multiple methods
 ICON_SRC="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png"
 if command -v convert &> /dev/null; then
-    # Method 1: ImageMagick
     convert "$PROJECT_DIR/resources/brand/logo.png" -resize 64x64\! "$ICON_SRC"
     echo "Icon resized with ImageMagick to 64x64"
 elif command -v python3 &> /dev/null; then
-    # Method 2: Python PIL/Pillow
     python3 -c "
 from PIL import Image
 img = Image.open('$PROJECT_DIR/resources/brand/logo.png')
@@ -83,7 +97,6 @@ img = img.resize((64, 64), Image.Resampling.LANCZOS)
 img.save('$ICON_SRC', 'PNG')
 " 2>/dev/null && echo "Icon resized with Pillow to 64x64" || echo "Warning: Pillow not available"
 else
-    # Method 3: Just copy (will likely fail validation)
     cp "$PROJECT_DIR/resources/brand/logo.png" "$ICON_SRC" 2>/dev/null || true
     echo "Warning: No image tool available, icon may not work"
 fi
@@ -97,7 +110,7 @@ Name=j-micx
 Comment=Audio streaming manager - Use your phone as a PC microphone
 Exec=j-micx
 Icon=j-micx
-Categories=Audio;Utility;
+Categories=AudioVideo;Audio;
 Keywords=audio;microphone;streaming;phone;
 Terminal=false
 EOF
@@ -128,6 +141,22 @@ exec java -cp "$JAVA_DIR:$JAVA_DIR/*.jar" HostServer "$@"
 EOF
 chmod +x "$APPDIR/usr/bin/j-micx-server"
 
+# Create Java wrapper script that uses bundled JRE or falls back to system Java
+cat > "$APPDIR/usr/bin/java-wrapper" << 'EOF'
+#!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+APPDIR="$(dirname "$SCRIPT_DIR")"
+
+# Try bundled JRE first
+if [ -f "$APPDIR/usr/lib/jvm/jre/bin/java" ]; then
+    exec "$APPDIR/usr/lib/jvm/jre/bin/java" "$@"
+else
+    # Fallback to system Java
+    exec java "$@"
+fi
+EOF
+chmod +x "$APPDIR/usr/bin/java-wrapper"
+
 # Download linuxdeploy if not present
 LINUXDEPLOY="$APPIMAGE_DIR/linuxdeploy-x86_64.AppImage"
 if [ ! -f "$LINUXDEPLOY" ]; then
@@ -143,14 +172,41 @@ echo ""
 echo "Running linuxdeploy..."
 cd "$APPIMAGE_DIR"
 
-# Deploy dependencies - linuxdeploy auto-detects most libraries
-# We only need to specify the main executable and desktop files
 "$LINUXDEPLOY" \
     --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/j-micx" \
     --desktop-file="$APPDIR/j-micx.desktop" \
     --icon-file="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png" \
     --output appimage
+
+# Copy JRE AFTER linuxdeploy creates the AppImage, then manually recreate with appimagetool
+if [ "$JRE_AVAILABLE" = true ] && [ -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage" ]; then
+    echo ""
+    echo "Copying JRE to AppDir..."
+    mkdir -p "$APPDIR/usr/lib/jvm"
+    cp -r "$JRE_DIR" "$APPDIR/usr/lib/jvm/jre"
+    echo "JRE copied to AppDir/usr/lib/jvm/jre"
+
+    # Download appimagetool if not present
+    APPIMAGETOOL="$APPIMAGE_DIR/appimagetool-x86_64.AppImage"
+    if [ ! -f "$APPIMAGETOOL" ]; then
+        echo "Downloading appimagetool..."
+        curl -L "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+             -o "$APPIMAGETOOL"
+        chmod +x "$APPIMAGETOOL"
+    fi
+
+    # Remove old AppImage and create new one with JRE
+    echo ""
+    echo "Recreating AppImage with JRE..."
+    rm -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage"
+
+    ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$APPIMAGE_DIR/j-micx-x86_64.AppImage"
+
+    echo ""
+    echo "JRE included in AppImage"
+    echo "AppImage size: $(du -h "$APPIMAGE_DIR/j-micx-x86_64.AppImage" | cut -f1)"
+fi
 
 # Move AppImage to project root
 if [ -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage" ]; then
@@ -159,12 +215,10 @@ if [ -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage" ]; then
     echo "=============================================="
     echo "AppImage created successfully!"
     echo "Location: $PROJECT_DIR/j-micx.AppImage"
+    echo "Size: $(du -h "$PROJECT_DIR/j-micx.AppImage" | cut -f1)"
     echo "=============================================="
 else
     echo ""
-    echo "Warning: AppImage was not created, but AppDir is ready at:"
-    echo "  $APPDIR"
-    echo ""
-    echo "You can manually create AppImage with:"
-    echo "  linuxdeploy --appdir $APPDIR --output appimage"
+    echo "Warning: AppImage was not created"
+    echo "AppDir is ready at: $APPDIR"
 fi

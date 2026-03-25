@@ -65,18 +65,21 @@ bool ServerManager::start() {
             javaDir = std::string(dir);
             appDir = std::string(dir);
         }
-        
+
         // Check if running from AppImage (usr/bin/j-micx)
-        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos || 
+        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos ||
                           javaDir.find("/AppDir") != std::string::npos);
-        
+
         std::string cp, keystorePath;
+        std::string javaCmd = "java";
         if (isAppImage) {
             // AppImage path: /usr/bin -> /usr/share/j-micx
             cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
                  javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
                  javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
             keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
+            // Use bundled java-wrapper
+            javaCmd = javaDir + "/java-wrapper";
         } else {
             // Standard path: bin/j-micx -> java/
             cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
@@ -86,7 +89,7 @@ bool ServerManager::start() {
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 
         char* args[] = {
-            (char*)"java",
+            (char*)javaCmd.c_str(),
             (char*)keystoreArg.c_str(),
             (char*)sinkArg.c_str(),
             (char*)"-cp",
@@ -95,7 +98,7 @@ bool ServerManager::start() {
             NULL
         };
 
-        execvp("java", args);
+        execvp(javaCmd.c_str(), args);
         perror("execvp java");
         exit(1);
     } else if (m_pid > 0) {
@@ -156,16 +159,19 @@ bool ServerManager::startWithPCAudio() {
         }
         
         // Check if running from AppImage (usr/bin/j-micx)
-        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos || 
+        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos ||
                           javaDir.find("/AppDir") != std::string::npos);
-        
+
         std::string cp, keystorePath;
+        std::string javaCmd = "java";
         if (isAppImage) {
             // AppImage path: /usr/bin -> /usr/share/j-micx
             cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
                  javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
                  javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
             keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
+            // Use bundled java-wrapper
+            javaCmd = javaDir + "/java-wrapper";
         } else {
             // Standard path: bin/j-micx -> java/
             cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
@@ -175,7 +181,7 @@ bool ServerManager::startWithPCAudio() {
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 
         char* args[] = {
-            (char*)"java",
+            (char*)javaCmd.c_str(),
             (char*)keystoreArg.c_str(),
             (char*)sinkArg.c_str(),
             (char*)"-cp",
@@ -184,7 +190,7 @@ bool ServerManager::startWithPCAudio() {
             NULL
         };
 
-        execvp("java", args);
+        execvp(javaCmd.c_str(), args);
         perror("execvp java");
         exit(1);
     } else if (m_pid > 0) {
