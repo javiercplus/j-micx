@@ -3,6 +3,7 @@ build/
 bin/j-micx
 bin/plug-j-gui
 *.o
+appimage/
 
 # Java compiled files (kept for Nix build, remove for pure source)
 # java/*.class

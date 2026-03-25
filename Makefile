@@ -54,7 +54,7 @@ endif
 ## BUILD RULES
 ##---------------------------------------------------------------------
 
-.PHONY: all clean install uninstall setup java_server cpp_server help
+.PHONY: all clean install uninstall setup java_server cpp_server help appimage
 
 # Default target - build everything
 all: $(BIN_DIR)/$(EXE) java_server copy_resources
@@ -182,7 +182,9 @@ clean:
 	rm -f $(CONFIG_DIR)/keystore.p12
 	rm -f $(CONFIG_DIR)/keystore.jks
 	rm -f $(JAVA_DIR)/HostServer.class
+	rm -rf $(BIN_DIR)/resources
 	@echo "Clean complete."
+
 
 # Setup ImGui
 setup:
@@ -197,6 +199,7 @@ help:
 	@echo "Targets:"
 	@echo "  all          - Build C++ executable and Java server (default)"
 	@echo "  java_server  - Build only the Java server"
+	@echo "  appimage     - Build AppImage package"
 	@echo "  clean        - Remove all build artifacts"
 	@echo "  install      - Install to $(PREFIX)"
 	@echo "  uninstall    - Remove installed files"
@@ -208,6 +211,7 @@ help:
 	@echo ""
 	@echo "Examples:"
 	@echo "  make                    - Build everything"
+	@echo "  make appimage           - Build AppImage package"
 	@echo "  make PREFIX=/opt/local  - Build with custom prefix"
 	@echo "  make install            - Build and install"
 	@echo "=============================================="
