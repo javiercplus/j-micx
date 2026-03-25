@@ -3,7 +3,10 @@ build/
 bin/j-micx
 bin/plug-j-gui
 *.o
-appimage/
+
+# AppImage (keep script, ignore build artifacts)
+appimage/linuxdeploy*.AppImage
+*.AppImage
 
 # Java compiled files (kept for Nix build, remove for pure source)
 # java/*.class

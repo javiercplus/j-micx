@@ -5,7 +5,7 @@
 #include <cstring>
 
 DeviceManager::DeviceManager()
-    : m_isActive(false), m_linkDevices(false), m_nullSinkId(-1), m_remapSourceId(-1)
+    : m_isActive(false), m_linkDevices(true), m_nullSinkId(-1), m_remapSourceId(-1)
 {
     std::strncpy(m_sinkName, "plug-j-sink", sizeof(m_sinkName));
     std::strncpy(m_sourceName, "plug-j-mic", sizeof(m_sourceName));

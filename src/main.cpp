@@ -300,8 +300,8 @@ int main(int, char**)
                 ImGui::Separator();
                 ImGui::Spacing();
 
-                // Link Checkbox
-                static bool linkDevices = deviceManager.isLinkDevices();
+                // Link Checkbox - enabled by default
+                static bool linkDevices = true;
                 if (ImGui::Checkbox("Link Sink to Source", &linkDevices)) {
                     deviceManager.setLinkDevices(linkDevices);
                 }

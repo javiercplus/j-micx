@@ -205,6 +205,15 @@ clean:
 setup:
 	git clone https://github.com/ocornut/imgui.git
 
+# AppImage
+appimage:
+	@echo "Building AppImage..."
+	chmod +x appimage/build-appimage.sh
+	./appimage/build-appimage.sh
+	@echo ""
+	@echo "AppImage build complete!"
+	@echo "Run with: ./j-micx.AppImage"
+
 # Help
 help:
 	@echo "=============================================="
@@ -214,7 +223,7 @@ help:
 	@echo "Targets:"
 	@echo "  all          - Build C++ executable and Java server (default)"
 	@echo "  java_server  - Build only the Java server"
-	@echo "  appimage     - Build AppImage package"
+	@echo "  appimage     - Build AppImage package (using linuxdeploy)"
 	@echo "  clean        - Remove all build artifacts"
 	@echo "  install      - Install to $(PREFIX)"
 	@echo "  uninstall    - Remove installed files"
@@ -229,4 +238,5 @@ help:
 	@echo "  make appimage           - Build AppImage package"
 	@echo "  make PREFIX=/opt/local  - Build with custom prefix"
 	@echo "  make install            - Build and install"
+	@echo "  ./j-micx.AppImage       - Run AppImage"
 	@echo "=============================================="

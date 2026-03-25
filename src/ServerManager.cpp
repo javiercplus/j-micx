@@ -26,11 +26,17 @@ ServerManager::~ServerManager() {
 bool ServerManager::start() {
     if (m_running) return false;
 
-    // Kill any existing Java server on port 8443
+    // Kill any existing Java server on ports 8443/8444
+    stop(); // Stop our own server if running
     system("pkill -f 'java.*HostServer' 2>/dev/null || true");
+    system("pkill -f 'java.*HostServerPC' 2>/dev/null || true");
     
+    // Check if ports are in use and kill processes using them
+    system("fuser -k 8443/tcp 2>/dev/null || true");
+    system("fuser -k 8444/tcp 2>/dev/null || true");
+
     // Small delay to ensure port is freed
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     int pipefds[2];
     if (pipe(pipefds) == -1) return false;
@@ -52,14 +58,30 @@ bool ServerManager::start() {
         char exePath[PATH_MAX];
         ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
         std::string javaDir = ".";
+        std::string appDir = ".";
         if (len != -1) {
             exePath[len] = '\0';
             char* dir = dirname(exePath);
-            javaDir = std::string(dir) + "/..";
+            javaDir = std::string(dir);
+            appDir = std::string(dir);
         }
         
-        std::string cp = javaDir + "/java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
-        std::string keystorePath = javaDir + "/config/keystore.jks";
+        // Check if running from AppImage (usr/bin/j-micx)
+        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos || 
+                          javaDir.find("/AppDir") != std::string::npos);
+        
+        std::string cp, keystorePath;
+        if (isAppImage) {
+            // AppImage path: /usr/bin -> /usr/share/j-micx
+            cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
+                 javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
+                 javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
+            keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
+        } else {
+            // Standard path: bin/j-micx -> java/
+            cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
+            keystorePath = javaDir + "/../config/keystore.jks";
+        }
         std::string sinkArg = "-DsinkName=" + m_sinkName;
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 
@@ -96,11 +118,17 @@ bool ServerManager::start() {
 bool ServerManager::startWithPCAudio() {
     if (m_running) return false;
 
-    // Kill any existing Java server on port 8443
+    // Kill any existing Java server on ports 8443/8444
+    stop(); // Stop our own server if running
     system("pkill -f 'java.*HostServer' 2>/dev/null || true");
+    system("pkill -f 'java.*HostServerPC' 2>/dev/null || true");
+    
+    // Check if ports are in use and kill processes using them
+    system("fuser -k 8443/tcp 2>/dev/null || true");
+    system("fuser -k 8444/tcp 2>/dev/null || true");
 
     // Small delay to ensure port is freed
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     int pipefds[2];
     if (pipe(pipefds) == -1) return false;
@@ -124,12 +152,25 @@ bool ServerManager::startWithPCAudio() {
         if (len != -1) {
             exePath[len] = '\0';
             char* dir = dirname(exePath);
-            javaDir = std::string(dir) + "/..";
+            javaDir = std::string(dir);
         }
-
-        // NEW jar for PC audio sharing
-        std::string cp = javaDir + "/java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
-        std::string keystorePath = javaDir + "/config/keystore.jks";
+        
+        // Check if running from AppImage (usr/bin/j-micx)
+        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos || 
+                          javaDir.find("/AppDir") != std::string::npos);
+        
+        std::string cp, keystorePath;
+        if (isAppImage) {
+            // AppImage path: /usr/bin -> /usr/share/j-micx
+            cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
+                 javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
+                 javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
+            keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
+        } else {
+            // Standard path: bin/j-micx -> java/
+            cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
+            keystorePath = javaDir + "/../config/keystore.jks";
+        }
         std::string sinkArg = "-DsinkName=" + m_sinkName;
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 

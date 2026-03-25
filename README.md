@@ -91,6 +91,29 @@ make
 java -cp java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar HostServer
 ```
 
+### Option 3: AppImage (Portable)
+
+```bash
+# Build AppImage (requires linuxdeploy - downloaded automatically)
+make appimage
+
+# Run the AppImage
+./j-micx.AppImage
+
+# Optional: Make executable
+chmod +x j-micx.AppImage
+```
+
+**Benefits of AppImage:**
+- Portable - runs on any Linux distribution
+- No installation required
+- All dependencies bundled
+- Easy to distribute
+
+**Requirements for building:**
+- `linuxdeploy` (downloaded automatically by the script)
+- `ImageMagick` or `python3-pillow` (for icon resizing)
+
 ---
 
 ## Installation
@@ -121,6 +144,24 @@ After installation:
 - Java Server: `java -cp /usr/local/share/j-micx:/usr/local/share/j-micx/*.jar HostServer`
 - Setup script: `/usr/local/bin/j-micx-setup` (configures virtual devices)
 
+### AppImage Installation
+
+```bash
+# Download or build the AppImage
+make appimage
+
+# Make it executable (if needed)
+chmod +x j-micx.AppImage
+
+# Run it
+./j-micx.AppImage
+
+# Optional: Integrate with desktop
+./j-micx.AppImage --appimage-extract-and-run
+```
+
+**Note:** AppImage requires `linuxdeploy` to build. The script will download it automatically if not present.
+
 ---
 
 ## Usage
@@ -146,9 +187,12 @@ After installation:
 | Target | Description |
 |--------|-------------|
 | `make` or `make all` | Build C++ executable and Java server |
+| `make java_server` | Build only the Java server |
+| `make appimage` | Build AppImage package (using linuxdeploy) |
 | `make clean` | Remove all build artifacts |
 | `make install` | Install to PREFIX (default: /usr/local) |
 | `make uninstall` | Remove installed files |
+| `make setup` | Clone ImGui repository |
 | `make help` | Show all available targets |
 
 Variables:
