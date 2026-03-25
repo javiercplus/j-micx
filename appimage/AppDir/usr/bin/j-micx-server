@@ -1,6 +1,0 @@
-#!/bin/bash
-HERE="$(dirname "$(readlink -f "${0}")")"
-JAVA_DIR="$HERE/../share/j-micx/java"
-CONFIG_DIR="$HERE/../share/j-micx/config"
-
-exec java -cp "$JAVA_DIR:$JAVA_DIR/*.jar" -Dkeystore.path="$CONFIG_DIR/keystore.jks" HostServer "$@"

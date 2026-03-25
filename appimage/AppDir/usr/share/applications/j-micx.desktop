@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=J-micx Manager
-Comment=Virtual Audio Device Manager and Mobile Audio Streamer
-Exec=j-micx
-Icon=j-micx
-Categories=AudioVideo;Audio;
-Keywords=audio;microphone;streaming;virtual;
-Terminal=false
