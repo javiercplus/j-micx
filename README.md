@@ -25,13 +25,26 @@ j-micx/
 ## Requirements
 
 ### For the GUI (C++)
-- `sdl2`
+- `SDL2` - Simple DirectMedia Layer
+- `SDL2_image` - Image loading library (for PNG logo support)
 - `pulseaudio-utils` (for `pactl`)
-- OpenGL
+- `OpenGL` - Graphics rendering
+- `libqrencode` - QR code generation
 
 ### For the Java Server
 - JDK 8+
 - OpenSSL (for generating keystore)
+
+### Build Tools
+- GCC / G++
+- pkg-config
+- GNU Make
+- CMake (optional)
+
+### Development Tools (Optional)
+- GDB (debugging)
+- clang-tools (code formatting)
+- cppcheck (static analysis)
 
 ---
 
@@ -169,13 +182,19 @@ make
 
 The dev shell includes:
 - GCC, G++, GDB
-- SDL2, OpenGL libraries
+- SDL2, SDL2_image, OpenGL libraries
 - JDK 17, Maven
 - pkg-config, make, cmake
 - clang-tools, cppcheck
+- libqrencode
 
 ---
 
 ## License
 
-DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE v2 - JavierC (2026)
+This project uses dual licensing:
+
+- **HostServer (Java)**: BSD 3-Clause License
+- **j-micx (GUI, Drivers, Tools)**: WTFPL v2
+
+Copyright (C) 2026 JavierC

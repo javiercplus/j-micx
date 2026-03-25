@@ -9,6 +9,9 @@
    id="svg1"
    inkscape:version="1.4.3 (0d15f75042, 2025-12-25)"
    sodipodi:docname="logo.svg"
+   inkscape:export-filename="logo.png"
+   inkscape:export-xdpi="96"
+   inkscape:export-ydpi="96"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
@@ -25,7 +28,7 @@
      inkscape:document-units="px"
      inkscape:zoom="4.2416667"
      inkscape:cx="60.117878"
-     inkscape:cy="60"
+     inkscape:cy="55.284872"
      inkscape:window-width="1280"
      inkscape:window-height="712"
      inkscape:window-x="0"
@@ -37,31 +40,39 @@
   <g
      inkscape:label="Capa 1"
      inkscape:groupmode="layer"
-     id="layer1">
-    <text
-       xml:space="preserve"
-       style="writing-mode:lr-tb;direction:ltr;fill:#000000"
-       x="24.990177"
-       y="98.074654"
-       id="text1"><tspan
-         sodipodi:role="line"
-         id="tspan1"
-         x="24.990177"
-         y="98.074654"
-         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:'DejaVu Sans Mono';-inkscape-font-specification:'DejaVu Sans Mono Bold'">J-MICX</tspan></text>
+     id="layer1"
+     transform="translate(-0.94302553,3.5363457)"
+     style="display:inline">
     <path
-       style="fill:#000000"
-       d="m 20.982318,65.776031 17.210216,16.031437 10.137525,-35.599217 -9.430256,-12.730844 -3.300589,10.609037 5.18664,7.308448 -5.18664,16.97446 -6.129666,-5.186641 6.129666,-3.772102 -5.422397,-4.007859 -9.666012,7.308448 z"
+       style="fill:#b7c8c4;stroke-width:1.90295"
+       d="M 11.517152,68.03648 44.663334,98.178868 64.187798,31.245043 46.025505,7.3084485 39.668704,27.255611 l 9.98926,13.74138 -9.98926,31.915465 -11.805489,-9.751949 11.805489,-7.092325 -10.443318,-7.535596 -18.616349,13.74138 z"
        id="path2" />
     <path
-       style="fill:#000000"
-       d="m 40.550098,82.750498 8.722986,-35.363464 8.48723,-0.471513 8.015717,26.640475 -5.658153,9.430262 -6.836935,-15.324175 0.235756,-0.235756 -3.300589,16.031441 z"
-       id="path3"
-       sodipodi:nodetypes="ccccccccc" />
-    <path
-       style="fill:#000000"
-       d="m 59.410609,46.679765 7.308448,24.282907 4.715127,-8.48723 -8.015717,-23.339882 z"
+       style="fill:#b7c8c4;stroke-width:1.90295"
+       d="M 59.193169,54.295102 73.268945,99.951944 82.350089,83.994213 66.91214,40.110451 Z"
        id="path4"
        sodipodi:nodetypes="ccccc" />
+    <path
+       style="fill:#b7c8c4;stroke-width:1.90295"
+       d="M 80.53856,27.15553 94.614335,72.812372 103.69548,56.854639 88.257533,12.970879 Z"
+       id="path4-1"
+       sodipodi:nodetypes="ccccc" />
+    <path
+       style="fill:#b7c8c4;stroke-width:1.02255"
+       d="m 72.398667,36.968978 7.727876,24.012116 4.985726,-8.392585 -8.475735,-23.079607 z"
+       id="path4-3"
+       sodipodi:nodetypes="ccccc" />
   </g>
+  <text
+     xml:space="preserve"
+     style="font-size:19.2983px;writing-mode:lr-tb;direction:ltr;display:none;fill:#000000;stroke-width:1.6082"
+     x="24.099018"
+     y="119.25462"
+     id="text1"
+     transform="scale(1.0186383,0.98170273)"><tspan
+       sodipodi:role="line"
+       id="tspan1"
+       x="24.099018"
+       y="119.25462"
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:'DejaVu Sans Mono';-inkscape-font-specification:'DejaVu Sans Mono Bold';stroke-width:1.6082">J-MICX</tspan></text>
 </svg>

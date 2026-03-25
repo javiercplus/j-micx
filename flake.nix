@@ -36,6 +36,7 @@
         runtimeDeps = with pkgs; [
           # SDL2
           SDL2
+          SDL2_image
 
           # OpenGL / GLX
           libGL

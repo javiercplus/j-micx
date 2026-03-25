@@ -3,6 +3,7 @@
 #include "imgui_impl_opengl3.h"
 #include <stdio.h>
 #include <SDL.h>
+#include <SDL_image.h>
 #if defined(IMGUI_IMPL_OPENGL_ES2)
 #include <SDL_opengles2.h>
 #else
@@ -13,6 +14,41 @@
 #include "QRCode.h"
 #include <vector>
 #include <string>
+
+// Global texture for logo
+static GLuint g_logoTexture = 0;
+
+// Helper function to load texture from file for ImGui Image
+static GLuint LoadTextureFromFile(const char* filename) {
+    GLuint image = 0;
+
+    // Load image using SDL_image
+    SDL_Surface* surface = IMG_Load(filename);
+    if (surface == NULL) {
+        printf("Warning: Could not load texture %s: %s\n", filename, IMG_GetError());
+        return 0;
+    }
+
+    // Create OpenGL texture
+    glGenTextures(1, &image);
+    glBindTexture(GL_TEXTURE_2D, image);
+
+    // Setup texture parameters
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // Upload pixels based on surface format
+    #if GL_VERSION_ES_CL_1_1 || defined(GL_ES_VERSION_2_0)
+        GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, surface->w, surface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels));
+    #else
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, surface->w, surface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels);
+    #endif
+
+    SDL_FreeSurface(surface);
+    return image;
+}
 
 // Material Dark Color Palette (Purple Accent)
 #define COL_BASE        ImVec4(0.1294f, 0.1373f, 0.1608f, 1.0f)    // #212129
@@ -38,7 +74,7 @@
 void SetupMaterialDarkStyle() {
     ImGuiStyle& style = ImGui::GetStyle();
     style = ImGuiStyle();
-    
+
     // Base colors
     style.Colors[ImGuiCol_WindowBg] = COL_BASE;
     style.Colors[ImGuiCol_PopupBg] = COL_SURFACE0;
@@ -85,7 +121,7 @@ void SetupMaterialDarkStyle() {
     style.Colors[ImGuiCol_NavWindowingHighlight] = COL_PURPLE;
     style.Colors[ImGuiCol_NavWindowingDimBg] = ImVec4(0, 0, 0, 0.5f);
     style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0, 0, 0, 0.6f);
-    
+
     // Material Design spacing
     style.WindowPadding = ImVec2(16, 16);
     style.FramePadding = ImVec2(14, 10);
@@ -95,7 +131,7 @@ void SetupMaterialDarkStyle() {
     style.IndentSpacing = 20;
     style.ScrollbarSize = 12;
     style.GrabMinSize = 14;
-    
+
     // Rounded corners
     style.WindowRounding = 12;
     style.ChildRounding = 12;
@@ -104,14 +140,14 @@ void SetupMaterialDarkStyle() {
     style.ScrollbarRounding = 8;
     style.GrabRounding = 8;
     style.TabRounding = 8;
-    
+
     // No borders
     style.WindowBorderSize = 0;
     style.ChildBorderSize = 0;
     style.PopupBorderSize = 0;
     style.FrameBorderSize = 0;
     style.TabBorderSize = 0;
-    
+
     // Alignment
     style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
     style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
@@ -147,14 +183,28 @@ int main(int, char**)
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    
-    SDL_Window* window = SDL_CreateWindow("J-micx Manager", 
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 
-        600, 580, 
+
+    SDL_Window* window = SDL_CreateWindow("J-micx Manager",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        600, 580,
         SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
     if (window == nullptr) {
         printf("Error: %s\n", SDL_GetError());
         return -1;
+    }
+
+    // Load and set window icon
+    int imgFlags = IMG_INIT_PNG;
+    if (IMG_Init(imgFlags) & imgFlags) {
+        SDL_Surface* icon = IMG_Load("resources/brand/logo.png");
+        if (icon) {
+            SDL_SetWindowIcon(window, icon);
+            SDL_FreeSurface(icon);
+        } else {
+            printf("Warning: Could not load logo.png: %s\n", IMG_GetError());
+        }
+    } else {
+        printf("Warning: Could not initialize SDL_image: %s\n", IMG_GetError());
     }
 
     SDL_GLContext gl_context = SDL_GL_CreateContext(window);
@@ -166,7 +216,7 @@ int main(int, char**)
     ImGuiIO& io = ImGui::GetIO(); (void)io;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-    
+
     // Load Roboto font from resources folder
     io.FontDefault = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
     if (!io.FontDefault) {
@@ -174,15 +224,18 @@ int main(int, char**)
         io.FontDefault = io.Fonts->AddFontDefault();
         printf("Warning: Could not load Roboto font, using default\n");
     }
-    
+
     // Initialize backends FIRST
     ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
     ImGui_ImplOpenGL3_Init(glsl_version);
-    
+
     // Load Roboto Bold for buttons after context is initialized
     ImFont* fontBold = io.Fonts->AddFontFromFileTTF("resources/font/roboto.ttf", 16.0f);
     io.Fonts->Build();
-    
+
+    // Load logo texture for About tab
+    g_logoTexture = LoadTextureFromFile("resources/brand/logo.png");
+
     // Then setup Material Dark style
     SetupMaterialDarkStyle();
 
@@ -198,8 +251,8 @@ int main(int, char**)
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (event.type == SDL_QUIT) done = true;
-            if (event.type == SDL_WINDOWEVENT && 
-                event.window.event == SDL_WINDOWEVENT_CLOSE && 
+            if (event.type == SDL_WINDOWEVENT &&
+                event.window.event == SDL_WINDOWEVENT_CLOSE &&
                 event.window.windowID == SDL_GetWindowID(window)) {
                 done = true;
             }
@@ -212,11 +265,11 @@ int main(int, char**)
         // Main window
         ImGui::SetNextWindowPos(ImVec2(0, 0));
         ImGui::SetNextWindowSize(io.DisplaySize);
-        ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | 
+        ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                  ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
-        
+
         ImGui::Begin("J-micx Manager", nullptr, flags);
-        
+
         // Header
         ImGui::PushStyleColor(ImGuiCol_Text, COL_LAVENDER);
         ImGui::Text("J-micx Manager  |  High Quality Audio Streaming");
@@ -226,11 +279,11 @@ int main(int, char**)
 
         // Tabs
         if (ImGui::BeginTabBar("MainTabs")) {
-            
+
             // ===== AUDIO DRIVER TAB =====
             if (ImGui::BeginTabItem("Audio Driver")) {
                 ImGui::Spacing();
-                
+
                 // Sink Name
                 ImGui::Text("Sink Name:");
                 ImGui::PushItemWidth(-1);
@@ -303,14 +356,14 @@ int main(int, char**)
                 } else {
                     ImGui::TextColored(COL_RED, "Status: INACTIVE");
                 }
-                
+
                 ImGui::EndTabItem();
             }
 
             // ===== HOST SERVER TAB =====
             if (ImGui::BeginTabItem("Host Server")) {
                 ImGui::Spacing();
-                
+
                 // Share Sound Checkbox
                 ImGui::Checkbox("Share PC Audio", &shareSound);
                 if (shareSound) {
@@ -360,7 +413,7 @@ int main(int, char**)
                 } else {
                     ImGui::TextColored(COL_YELLOW, "Status: STOPPED");
                 }
-                
+
                 // QR Code
                 if (serverManager.isRunning()) {
                     ImGui::Spacing();
@@ -409,7 +462,7 @@ int main(int, char**)
                         ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                     }
                 }
-                
+
                 ImGui::EndTabItem();
             }
 
@@ -425,11 +478,11 @@ int main(int, char**)
 
                 const auto& history = serverManager.getHistory();
                 for (const auto& line : history) {
-                    if (line.find("READY") != std::string::npos || 
+                    if (line.find("READY") != std::string::npos ||
                         line.find("started") != std::string::npos ||
                         line.find("connected") != std::string::npos) {
                         ImGui::TextColored(COL_GREEN, "%s", line.c_str());
-                    } else if (line.find("Error") != std::string::npos || 
+                    } else if (line.find("Error") != std::string::npos ||
                                line.find("failed") != std::string::npos) {
                         ImGui::TextColored(COL_RED, "%s", line.c_str());
                     } else if (line.find("disconnected") != std::string::npos ||
@@ -447,7 +500,92 @@ int main(int, char**)
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
-            
+
+            // ===== ABOUT TAB =====
+            if (ImGui::BeginTabItem("About")) {
+                ImGui::Spacing();
+
+                // Display logo (64x64)
+                if (g_logoTexture != 0) {
+                    ImGui::Image((ImTextureID)(intptr_t)g_logoTexture, ImVec2(64, 64));
+                } else {
+                    ImGui::Dummy(ImVec2(64, 64));
+                }
+                ImGui::Spacing();
+
+                ImGui::TextColored(COL_LAVENDER, "J-micx Manager");
+                ImGui::SameLine();
+                ImGui::TextColored(COL_SUBTEXT, "v1.0.0");
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                ImGui::TextColored(COL_LAVENDER, "Author");
+                ImGui::PushStyleColor(ImGuiCol_Text, COL_SAPPHIRE);
+                ImGui::Text("JavierC");
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                ImGui::TextColored(COL_LAVENDER, "Description");
+                ImGui::Spacing();
+                ImGui::TextWrapped(
+                    "J-micx is a high-quality audio streaming solution that allows you to "
+                    "use your phone as a microphone on your PC. It features low latency, "
+                    "SSL-encrypted connections, and supports both microphone and PC audio sharing."
+                );
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                ImGui::TextColored(COL_LAVENDER, "Licenses");
+                ImGui::Spacing();
+
+                // BSD-3-Clause for HostServer
+                ImGui::PushStyleColor(ImGuiCol_Header, COL_SURFACE1);
+                if (ImGui::CollapsingHeader("HostServer - BSD 3-Clause License")) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
+                    ImGui::TextWrapped(
+                        "Copyright (c) 2026 JavierC. All rights reserved.\n\n"
+                        "Redistribution and use in source and binary forms, with or without "
+                        "modification, are permitted provided that the following conditions are met:\n\n"
+                        "1. Redistributions of source code must retain the above copyright notice, "
+                        "this list of conditions and the following disclaimer.\n\n"
+                        "2. Redistributions in binary form must reproduce the above copyright notice, "
+                        "this list of conditions and the following disclaimer in the documentation "
+                        "and/or other materials provided with the distribution.\n\n"
+                        "3. Neither the name of the copyright holder nor the names of its contributors "
+                        "may be used to endorse or promote products derived from this software without "
+                        "specific prior written permission."
+                    );
+                    ImGui::PopStyleColor();
+                }
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+
+                // WTFPL for rest of the project
+                ImGui::PushStyleColor(ImGuiCol_Header, COL_SURFACE1);
+                if (ImGui::CollapsingHeader("j-micx (GUI, Drivers) - WTFPL License")) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
+                    ImGui::TextWrapped(
+                        "            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE\n"
+                        "                    Version 2, December 2004\n\n"
+                        " Copyright (C) 2024 JavierC\n\n"
+                        " Everyone is permitted to copy and distribute verbatim or modified\n"
+                        " copies of this document, and anyone is free to use this work for\n"
+                        " any purpose whatsoever, under the terms of the WTFPL Version 2.\n\n"
+                        "            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE\n"
+                        "   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND USE\n\n"
+                        "  0. You just DO WHAT THE FUCK YOU WANT TO."
+                    );
+                    ImGui::PopStyleColor();
+                }
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+
+                ImGui::EndTabItem();
+            }
+
             ImGui::EndTabBar();
         }
 
@@ -466,8 +604,14 @@ int main(int, char**)
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 
+    // Delete logo texture
+    if (g_logoTexture != 0) {
+        glDeleteTextures(1, &g_logoTexture);
+    }
+
     SDL_GL_DeleteContext(gl_context);
     SDL_DestroyWindow(window);
+    IMG_Quit();
     SDL_Quit();
 
     return 0;

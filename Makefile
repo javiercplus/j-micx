@@ -29,6 +29,7 @@ LINUX_GL_LIBS = -lGL
 CXXFLAGS = -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -Iinclude
 CXXFLAGS += -g -Wall -Wformat `pkg-config --cflags sdl2`
 CXXFLAGS += `pkg-config --cflags libqrencode`
+CXXFLAGS += `pkg-config --cflags SDL2_image`
 
 LIBS =
 
@@ -40,6 +41,7 @@ ifeq ($(UNAME_S), Linux)
 	ECHO_MESSAGE = "Linux"
 	LIBS += $(LINUX_GL_LIBS) -ldl `pkg-config --libs sdl2` -lpthread
 	LIBS += `pkg-config --libs libqrencode`
+	LIBS += `pkg-config --libs SDL2_image`
 	CXXFLAGS += `pkg-config --cflags sdl2`
 endif
 
@@ -114,7 +116,9 @@ $(BIN_DIR):
 copy_resources: | $(BIN_DIR)
 	@echo "Copying resources..."
 	mkdir -p $(BIN_DIR)/resources/font
+	mkdir -p $(BIN_DIR)/resources/brand
 	cp -r resources/font/* $(BIN_DIR)/resources/font/ 2>/dev/null || true
+	cp resources/brand/logo.png $(BIN_DIR)/resources/brand/ 2>/dev/null || true
 	@echo "Resources copied to $(BIN_DIR)/resources/"
 
 # Copy Java files to bin (for portable execution)
@@ -158,7 +162,9 @@ install: all
 	cp $(BIN_DIR)/java/*.class $(CONFDIR)/
 	cp $(CONFIG_DIR)/keystore.jks $(CONFDIR)/
 	mkdir -p $(CONFDIR)/resources/font
+	mkdir -p $(CONFDIR)/resources/brand
 	cp -r resources/font/* $(CONFDIR)/resources/font/ 2>/dev/null || true
+	cp resources/brand/logo.png $(CONFDIR)/resources/brand/ 2>/dev/null || true
 	@echo ""
 	@echo "=============================================="
 	@echo "Installation complete."

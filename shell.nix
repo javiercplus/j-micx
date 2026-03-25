@@ -20,6 +20,7 @@ if hasNixpkgs then
     buildInputs = with pkgs; [
       # SDL2
       SDL2
+      SDL2_image
 
       # OpenGL / GLX
       libGL
@@ -76,7 +77,7 @@ if hasNixpkgs then
 
     shellHook = ''
       export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
-        SDL2 libGL libglvnd mesa libdrm
+        SDL2 SDL2_image libGL libglvnd mesa libdrm
         libX11 libXext libXrandr libXcursor libXi libXinerama libXxf86vm
         libpulseaudio pipewire alsa-lib libjack2
         zlib bzip2
