@@ -28,11 +28,11 @@ j-micx/
 - `SDL2` - Simple DirectMedia Layer
 - `SDL2_image` - Image loading library (for PNG logo support)
 - `pulseaudio-utils` (for `pactl`)
-- `OpenGL` - Graphics rendering
+- `OpenGL` - Graphics rendering (3.0, 2.1, or ES 2.0 fallback)
 - `libqrencode` - QR code generation
 
 ### For the Java Server
-- JDK 8+
+- JDK 8+ (included in AppImage)
 - OpenSSL (for generating keystore)
 
 ### Build Tools
@@ -45,6 +45,15 @@ j-micx/
 - GDB (debugging)
 - clang-tools (code formatting)
 - cppcheck (static analysis)
+
+### OpenGL Compatibility
+
+The application supports multiple OpenGL versions with automatic fallback:
+1. **OpenGL 3.0** (default, recommended)
+2. **OpenGL 2.1** (for older hardware)
+3. **OpenGL ES 2.0** (for embedded/very old hardware)
+
+The application will automatically detect and use the best available OpenGL version.
 
 ---
 

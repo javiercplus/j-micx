@@ -163,38 +163,94 @@ int main(int, char**)
         return -1;
     }
 
-#if defined(IMGUI_IMPL_OPENGL_ES2)
-    const char* glsl_version = "#version 100";
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-#elif defined(__APPLE__)
-    const char* glsl_version = "#version 150";
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
-#else
-    const char* glsl_version = "#version 130";
+    // Try to create OpenGL context with fallback for older hardware
+    SDL_GLContext gl_context = NULL;
+    const char* glsl_version = NULL;
+    int gl_major, gl_minor;
+    bool gl_es = false;
+    
+    // Try OpenGL 3.0 first (most common)
+    printf("[INFO] Trying OpenGL 3.0...\n");
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-#endif
-
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-
+    glsl_version = "#version 130";
+    gl_major = 3;
+    gl_minor = 0;
+    
     SDL_Window* window = SDL_CreateWindow("J-micx Manager",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         600, 580,
         SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-    if (window == nullptr) {
+    
+    if (window) {
+        gl_context = SDL_GL_CreateContext(window);
+        if (!gl_context) {
+            // Fallback to OpenGL 2.1
+            printf("[INFO] OpenGL 3.0 failed, trying OpenGL 2.1...\n");
+            SDL_GL_DeleteContext(gl_context);
+            SDL_DestroyWindow(window);
+            window = NULL;
+            
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+            glsl_version = "#version 120";
+            gl_major = 2;
+            gl_minor = 1;
+            
+            window = SDL_CreateWindow("J-micx Manager",
+                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                600, 580,
+                SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+            
+            if (window) {
+                gl_context = SDL_GL_CreateContext(window);
+            }
+        }
+        
+        if (!gl_context) {
+            // Fallback to OpenGL ES 2.0 (for very old hardware or embedded)
+            printf("[INFO] OpenGL 2.1 failed, trying OpenGL ES 2.0...\n");
+            SDL_DestroyWindow(window);
+            window = NULL;
+            
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+            glsl_version = "#version 100";
+            gl_major = 2;
+            gl_minor = 0;
+            gl_es = true;
+            
+            window = SDL_CreateWindow("J-micx Manager",
+                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                600, 580,
+                SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+            
+            if (window) {
+                gl_context = SDL_GL_CreateContext(window);
+            }
+        }
+    }
+    
+    if (!window || !gl_context) {
+        printf("Error: Could not create OpenGL context\n");
         printf("Error: %s\n", SDL_GetError());
+        SDL_Quit();
         return -1;
     }
+    
+    printf("[INFO] Using OpenGL %d.%d%s with %s\n", gl_major, gl_minor, gl_es ? " ES" : "", glsl_version);
+
+    // Set remaining OpenGL attributes
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    SDL_GL_SetSwapInterval(1); // Enable vsync
 
     // Get the directory where the executable/AppImage is located
     char exePath[PATH_MAX];
@@ -235,10 +291,6 @@ int main(int, char**)
     } else {
         printf("Warning: Could not initialize SDL_image: %s\n", IMG_GetError());
     }
-
-    SDL_GLContext gl_context = SDL_GL_CreateContext(window);
-    SDL_GL_MakeCurrent(window, gl_context);
-    SDL_GL_SetSwapInterval(1);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
