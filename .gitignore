@@ -3,7 +3,7 @@ build/
 bin/j-micx
 bin/plug-j-gui
 *.o
-
+bin/*
 # AppImage (keep script, ignore build artifacts)
 appimage/linuxdeploy*.AppImage
 *.AppImage
