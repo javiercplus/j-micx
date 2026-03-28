@@ -66,6 +66,12 @@ void DeviceManager::toggleDevice() {
              return;
         }
 
+        // Set plug-j-mic as default source (NOT plug-j-sink as default sink)
+        // This allows users to keep their original default sink
+        std::string cmdSetDefaultSource = "pactl set-default-source " + std::string(m_sourceName);
+        execCmd(cmdSetDefaultSource.c_str());
+        std::cout << "[DeviceManager] Set " << m_sourceName << " as default source" << std::endl;
+
         m_isActive = true;
     } else {
         // Deactivate
