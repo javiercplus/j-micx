@@ -2,6 +2,7 @@
 #include "imgui_impl_sdl2.h"
 #include "imgui_impl_opengl3.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <SDL.h>
 #include <SDL_image.h>
 #if defined(IMGUI_IMPL_OPENGL_ES2)
@@ -446,9 +447,27 @@ int main(int, char**)
                 ImGui::Spacing();
 
                 // Share Sound Checkbox
+                bool prevShareSound = shareSound;
                 ImGui::Checkbox("Share PC Audio", &shareSound);
+                
+                // When Share PC Audio is enabled, set plug-j-sink as default sink
+                if (shareSound && !prevShareSound) {
+                    // User just enabled Share PC Audio
+                    std::string sinkName = deviceManager.getSinkName();
+                    std::string cmd = "pactl set-default-sink " + sinkName;
+                    system(cmd.c_str());
+                    printf("[INFO] Set %s as default sink for PC audio sharing\n", sinkName.c_str());
+                }
+                
+                // When Share PC Audio is disabled, restore original default (optional)
+                if (!shareSound && prevShareSound) {
+                    // User just disabled Share PC Audio - optionally restore original
+                    printf("[INFO] Share PC Audio disabled\n");
+                }
+                
                 if (shareSound) {
                     ImGui::TextColored(COL_PINK, "Desktop audio will stream to phone");
+                    ImGui::TextColored(COL_GREEN, "(%s set as default output)", deviceManager.getSinkName());
                 }
                 ImGui::Spacing();
                 ImGui::Separator();
