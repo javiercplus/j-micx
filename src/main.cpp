@@ -16,41 +16,119 @@
 #include <vector>
 #include <string>
 #include <unistd.h>
-#include <linux/limits.h>
+#include <limits.h>
 #include <libgen.h>
+#include <signal.h>
+
+#ifdef __GLIBC__
+#include <execinfo.h>
+#define HAS_BACKTRACE 1
+#else
+#define HAS_BACKTRACE 0
+#endif
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 // Global texture for logo
 static GLuint g_logoTexture = 0;
+
+// Signal handler for debugging crashes
+static void signalHandler(int signum) {
+    printf("\n[FATAL] Signal %d received\n", signum);
+#if HAS_BACKTRACE
+    void* array[32];
+    size_t size = backtrace(array, 32);
+    printf("[FATAL] Backtrace:\n");
+    backtrace_symbols_fd(array, size, STDERR_FILENO);
+#else
+    printf("[FATAL] Backtrace not available (no execinfo)\n");
+#endif
+    signal(signum, SIG_DFL);
+    raise(signum);
+}
+
+// Helper function to install signal handlers
+static void installSignalHandlers() {
+    signal(SIGABRT, signalHandler);
+    signal(SIGSEGV, signalHandler);
+    signal(SIGFPE, signalHandler);
+    signal(SIGILL, signalHandler);
+}
 
 // Helper function to load texture from file for ImGui Image
 static GLuint LoadTextureFromFile(const char* filename) {
     GLuint image = 0;
 
-    // Load image using SDL_image
+    if (!filename || filename[0] == '\0') {
+        printf("Warning: Empty filename for texture\n");
+        return 0;
+    }
+
+    FILE* f = fopen(filename, "rb");
+    if (!f) {
+        printf("Warning: Texture file does not exist: %s\n", filename);
+        return 0;
+    }
+    fclose(f);
+
     SDL_Surface* surface = IMG_Load(filename);
     if (surface == NULL) {
         printf("Warning: Could not load texture %s: %s\n", filename, IMG_GetError());
         return 0;
     }
 
-    // Create OpenGL texture
+    if (surface->w <= 0 || surface->h <= 0 || surface->w > 8192 || surface->h > 8192) {
+        printf("Warning: Invalid texture dimensions %dx%d for %s\n", surface->w, surface->h, filename);
+        SDL_FreeSurface(surface);
+        return 0;
+    }
+
+    // Convert surface to RGBA32 format for consistent OpenGL upload
+    // SDL_image can return surfaces in many formats (BGRA, ARGB, RGB24, etc.)
+    // and different drivers handle format mismatches differently
+    SDL_Surface* rgbaSurface = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_RGBA8888, 0);
+    SDL_FreeSurface(surface);
+
+    if (!rgbaSurface) {
+        printf("Warning: Could not convert texture to RGBA: %s\n", SDL_GetError());
+        return 0;
+    }
+
     glGenTextures(1, &image);
+    if (image == 0) {
+        printf("Warning: glGenTextures failed for %s\n", filename);
+        SDL_FreeSurface(rgbaSurface);
+        return 0;
+    }
+
     glBindTexture(GL_TEXTURE_2D, image);
 
-    // Setup texture parameters
+    GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+        printf("Warning: OpenGL error after glBindTexture: 0x%x\n", err);
+        glDeleteTextures(1, &image);
+        SDL_FreeSurface(rgbaSurface);
+        return 0;
+    }
+
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-    // Upload pixels based on surface format
-    #if GL_VERSION_ES_CL_1_1 || defined(GL_ES_VERSION_2_0)
-        GL_CHECK(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, surface->w, surface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels));
-    #else
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, surface->w, surface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels);
-    #endif
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, rgbaSurface->w, rgbaSurface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaSurface->pixels);
 
-    SDL_FreeSurface(surface);
+    err = glGetError();
+    if (err != GL_NO_ERROR) {
+        printf("Warning: OpenGL error after glTexImage2D: 0x%x for %s\n", err, filename);
+        glDeleteTextures(1, &image);
+        SDL_FreeSurface(rgbaSurface);
+        return 0;
+    }
+
+    SDL_FreeSurface(rgbaSurface);
     return image;
 }
 
@@ -159,9 +237,18 @@ void SetupMaterialDarkStyle() {
 
 int main(int, char**)
 {
+    // Install signal handlers for better crash debugging
+    installSignalHandlers();
+
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0) {
         printf("Error: %s\n", SDL_GetError());
         return -1;
+    }
+
+    // Initialize SDL_image BEFORE loading any images
+    int imgFlags = IMG_INIT_PNG;
+    if (!(IMG_Init(imgFlags) & imgFlags)) {
+        printf("Warning: Could not initialize SDL_image PNG support: %s\n", IMG_GetError());
     }
 
     // Try to create OpenGL context with fallback for older hardware
@@ -169,128 +256,147 @@ int main(int, char**)
     const char* glsl_version = NULL;
     int gl_major, gl_minor;
     bool gl_es = false;
-    
+    SDL_Window* window = NULL;
+
     // Try OpenGL 3.0 first (most common)
     printf("[INFO] Trying OpenGL 3.0...\n");
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    glsl_version = "#version 130";
-    gl_major = 3;
-    gl_minor = 0;
-    
-    SDL_Window* window = SDL_CreateWindow("J-micx Manager",
-        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        600, 580,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-    
-    if (window) {
-        gl_context = SDL_GL_CreateContext(window);
-        if (!gl_context) {
-            // Fallback to OpenGL 2.1
-            printf("[INFO] OpenGL 3.0 failed, trying OpenGL 2.1...\n");
-            SDL_GL_DeleteContext(gl_context);
-            SDL_DestroyWindow(window);
-            window = NULL;
-            
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
-            glsl_version = "#version 120";
-            gl_major = 2;
-            gl_minor = 1;
-            
-            window = SDL_CreateWindow("J-micx Manager",
-                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                600, 580,
-                SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-            
-            if (window) {
-                gl_context = SDL_GL_CreateContext(window);
-            }
-        }
-        
-        if (!gl_context) {
-            // Fallback to OpenGL ES 2.0 (for very old hardware or embedded)
-            printf("[INFO] OpenGL 2.1 failed, trying OpenGL ES 2.0...\n");
-            SDL_DestroyWindow(window);
-            window = NULL;
-            
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-            glsl_version = "#version 100";
-            gl_major = 2;
-            gl_minor = 0;
-            gl_es = true;
-            
-            window = SDL_CreateWindow("J-micx Manager",
-                SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                600, 580,
-                SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
-            
-            if (window) {
-                gl_context = SDL_GL_CreateContext(window);
-            }
-        }
-    }
-    
-    if (!window || !gl_context) {
-        printf("Error: Could not create OpenGL context\n");
-        printf("Error: %s\n", SDL_GetError());
-        SDL_Quit();
-        return -1;
-    }
-    
-    printf("[INFO] Using OpenGL %d.%d%s with %s\n", gl_major, gl_minor, gl_es ? " ES" : "", glsl_version);
-
-    // Set remaining OpenGL attributes
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
-    SDL_GL_SetSwapInterval(1); // Enable vsync
+    glsl_version = "#version 130";
+    gl_major = 3;
+    gl_minor = 0;
+    gl_es = false;
+
+    window = SDL_CreateWindow("J-micx Manager",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        600, 580,
+        SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+
+    if (window) {
+        gl_context = SDL_GL_CreateContext(window);
+        if (!gl_context) {
+            printf("[INFO] OpenGL 3.0 failed: %s\n", SDL_GetError());
+            SDL_DestroyWindow(window);
+            window = NULL;
+        }
+    }
+
+    if (!window) {
+        // Fallback to OpenGL 2.1
+        printf("[INFO] Trying OpenGL 2.1...\n");
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+        glsl_version = "#version 120";
+        gl_major = 2;
+        gl_minor = 1;
+        gl_es = false;
+
+        window = SDL_CreateWindow("J-micx Manager",
+            SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+            600, 580,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+
+        if (window) {
+            gl_context = SDL_GL_CreateContext(window);
+            if (!gl_context) {
+                printf("[INFO] OpenGL 2.1 failed: %s\n", SDL_GetError());
+                SDL_DestroyWindow(window);
+                window = NULL;
+            }
+        }
+    }
+
+    if (!window) {
+        // Fallback to OpenGL ES 2.0 (for very old hardware or embedded)
+        printf("[INFO] Trying OpenGL ES 2.0...\n");
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        // ES 2.0 often doesn't support stencil/depth well, reduce requirements
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
+        SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+        glsl_version = "#version 100";
+        gl_major = 2;
+        gl_minor = 0;
+        gl_es = true;
+
+        window = SDL_CreateWindow("J-micx Manager",
+            SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+            600, 580,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+
+        if (window) {
+            gl_context = SDL_GL_CreateContext(window);
+            if (!gl_context) {
+                printf("[INFO] OpenGL ES 2.0 failed: %s\n", SDL_GetError());
+                SDL_DestroyWindow(window);
+                window = NULL;
+            }
+        }
+    }
+
+    if (!window || !gl_context) {
+        printf("Error: Could not create OpenGL context\n");
+        printf("Error: %s\n", SDL_GetError());
+        IMG_Quit();
+        SDL_Quit();
+        return -1;
+    }
+
+    printf("[INFO] Using OpenGL %d.%d%s with %s\n", gl_major, gl_minor, gl_es ? " ES" : "", glsl_version);
+
+    // Enable vsync (ignore failure - some drivers don't support it)
+    if (SDL_GL_SetSwapInterval(1) < 0) {
+        printf("[WARN] Vsync not supported by driver: %s\n", SDL_GetError());
+    }
 
     // Get the directory where the executable/AppImage is located
+    std::string baseDir = ".";
+    
+    // Try /proc/self/exe first (Linux)
     char exePath[PATH_MAX];
     ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
-    std::string baseDir = ".";
     if (len != -1) {
         exePath[len] = '\0';
         char* dir = dirname(exePath);
         baseDir = std::string(dir);
         
-        // Check if running from AppImage
         bool isAppImage = (baseDir.find("/usr/bin") != std::string::npos || 
                           baseDir.find("/AppDir") != std::string::npos);
         
         if (isAppImage) {
-            // AppImage: /usr/bin -> /usr/share/j-micx
             baseDir = baseDir + "/../share/j-micx";
         } else {
-            // Standard: bin -> resources at same level
             baseDir = baseDir + "/..";
         }
+    } else {
+        // Fallback: try argv[0] or current directory
+        printf("[WARN] Could not resolve executable path via /proc/self/exe, using relative path\n");
     }
     
     std::string logoPath = baseDir + "/resources/brand/logo.png";
     std::string fontPath = baseDir + "/resources/font/roboto.ttf";
 
-    // Load and set window icon
-    int imgFlags = IMG_INIT_PNG;
-    if (IMG_Init(imgFlags) & imgFlags) {
-        SDL_Surface* icon = IMG_Load(logoPath.c_str());
-        if (icon) {
-            SDL_SetWindowIcon(window, icon);
-            SDL_FreeSurface(icon);
-            printf("[INFO] Logo loaded from: %s\n", logoPath.c_str());
-        } else {
-            printf("Warning: Could not load logo.png: %s (tried: %s)\n", IMG_GetError(), logoPath.c_str());
-        }
+    // Load and set window icon (SDL_image already initialized above)
+    SDL_Surface* icon = IMG_Load(logoPath.c_str());
+    if (icon) {
+        SDL_SetWindowIcon(window, icon);
+        SDL_FreeSurface(icon);
+        printf("[INFO] Window icon loaded from: %s\n", logoPath.c_str());
     } else {
-        printf("Warning: Could not initialize SDL_image: %s\n", IMG_GetError());
+        printf("[WARN] Could not load window icon: %s (tried: %s)\n", IMG_GetError(), logoPath.c_str());
     }
 
     IMGUI_CHECKVERSION();
@@ -299,26 +405,46 @@ int main(int, char**)
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
-    // Load Roboto font from resources folder (use absolute path)
-    io.FontDefault = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
-    if (!io.FontDefault) {
-        // Fallback to default if not found
-        io.FontDefault = io.Fonts->AddFontDefault();
-        printf("Warning: Could not load Roboto font (tried: %s), using default\n", fontPath.c_str());
+    // Load fonts BEFORE initializing backends
+    ImFont* fontDefault = nullptr;
+    ImFont* fontBold = nullptr;
+
+    // Try to load Roboto font
+    if (!fontPath.empty()) {
+        // Check if font file exists
+        FILE* fontFile = fopen(fontPath.c_str(), "rb");
+        if (fontFile) {
+            fclose(fontFile);
+            fontDefault = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
+            fontBold = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
+            printf("[INFO] Font loaded from: %s\n", fontPath.c_str());
+        } else {
+            printf("[WARN] Font file not found: %s, using default\n", fontPath.c_str());
+        }
     }
 
-    // Initialize backends FIRST
+    // Fallback to default font if Roboto failed
+    if (!fontDefault) {
+        fontDefault = io.Fonts->AddFontDefault();
+        fontBold = fontDefault;
+    }
+
+    io.FontDefault = fontDefault;
+
+    // Initialize backends (they will handle font atlas building automatically)
     ImGui_ImplSDL2_InitForOpenGL(window, gl_context);
     ImGui_ImplOpenGL3_Init(glsl_version);
 
-    // Load Roboto Bold for buttons after context is initialized
-    ImFont* fontBold = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 16.0f);
-    io.Fonts->Build();
-
     // Load logo texture for About tab (use absolute path)
-    g_logoTexture = LoadTextureFromFile(logoPath.c_str());
+    g_logoTexture = 0;
+    if (!logoPath.empty()) {
+        g_logoTexture = LoadTextureFromFile(logoPath.c_str());
+        if (g_logoTexture != 0) {
+            printf("[INFO] Logo texture loaded\n");
+        }
+    }
 
-    // Then setup Material Dark style
+    // Setup Material Dark style
     SetupMaterialDarkStyle();
 
     ImVec4 clear_color = COL_BASE;
@@ -693,10 +819,21 @@ int main(int, char**)
 
         // Render
         ImGui::Render();
-        glViewport(0, 0, (int)io.DisplaySize.x, (int)io.DisplaySize.y);
-        glClearColor(clear_color.x, clear_color.y, clear_color.z, clear_color.w);
-        glClear(GL_COLOR_BUFFER_BIT);
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        int displayW = (int)io.DisplaySize.x;
+        int displayH = (int)io.DisplaySize.y;
+        if (displayW > 0 && displayH > 0) {
+            glViewport(0, 0, displayW, displayH);
+            glClearColor(clear_color.x, clear_color.y, clear_color.z, clear_color.w);
+            glClear(GL_COLOR_BUFFER_BIT);
+            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        }
+        
+        // Check for OpenGL errors after rendering
+        GLenum err = glGetError();
+        if (err != GL_NO_ERROR) {
+            printf("[WARN] OpenGL error during render: 0x%x\n", err);
+        }
+        
         SDL_GL_SwapWindow(window);
     }
 
@@ -704,13 +841,17 @@ int main(int, char**)
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
 
-    // Delete logo texture
+    // Delete logo texture safely
     if (g_logoTexture != 0) {
         glDeleteTextures(1, &g_logoTexture);
+        g_logoTexture = 0;
     }
 
+    // Cleanup in reverse order of initialization
     SDL_GL_DeleteContext(gl_context);
-    SDL_DestroyWindow(window);
+    if (window) {
+        SDL_DestroyWindow(window);
+    }
     IMG_Quit();
     SDL_Quit();
 

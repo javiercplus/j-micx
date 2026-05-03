@@ -8,7 +8,7 @@
 #include <vector>
 #include <string.h>
 #include <libgen.h>
-#include <linux/limits.h>
+#include <limits.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -16,6 +16,40 @@
 #include <ifaddrs.h>
 #include <thread>
 #include <chrono>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+// Helper to get executable directory
+static std::string getExeDir() {
+    char exePath[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+    if (len != -1) {
+        exePath[len] = '\0';
+        return std::string(dirname(exePath));
+    }
+    return ".";
+}
+
+// Helper to build Java classpath and resolve paths
+static void resolvePaths(const std::string& exeDir, std::string& cp, std::string& keystorePath, std::string& javaCmd) {
+    bool isAppImage = (exeDir.find("/usr/bin") != std::string::npos ||
+                       exeDir.find("/AppDir") != std::string::npos);
+    if (isAppImage) {
+        cp = exeDir + "/../share/j-micx/java:" + exeDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
+             exeDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
+             exeDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
+        keystorePath = exeDir + "/../share/j-micx/config/keystore.jks";
+        javaCmd = exeDir + "/java-wrapper";
+    } else {
+        cp = exeDir + "/../java:" + exeDir + "/../java/Java-WebSocket-1.5.3.jar:" +
+             exeDir + "/../java/slf4j-api-1.7.36.jar:" +
+             exeDir + "/../java/slf4j-simple-1.7.36.jar";
+        keystorePath = exeDir + "/../config/keystore.jks";
+        javaCmd = "java";
+    }
+}
 
 ServerManager::ServerManager() : m_running(false), m_pid(-1), m_pipeFd(-1), m_sinkName("plug-j-sink") {}
 
@@ -53,38 +87,9 @@ bool ServerManager::start() {
         setpgid(0, 0);
 
         // Run the Java server
-        // Add Java-WebSocket and slf4j jars to the classpath
-        // Get the directory where the executable is located
-        char exePath[PATH_MAX];
-        ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
-        std::string javaDir = ".";
-        std::string appDir = ".";
-        if (len != -1) {
-            exePath[len] = '\0';
-            char* dir = dirname(exePath);
-            javaDir = std::string(dir);
-            appDir = std::string(dir);
-        }
-
-        // Check if running from AppImage (usr/bin/j-micx)
-        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos ||
-                          javaDir.find("/AppDir") != std::string::npos);
-
-        std::string cp, keystorePath;
-        std::string javaCmd = "java";
-        if (isAppImage) {
-            // AppImage path: /usr/bin -> /usr/share/j-micx
-            cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
-                 javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
-                 javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
-            keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
-            // Use bundled java-wrapper
-            javaCmd = javaDir + "/java-wrapper";
-        } else {
-            // Standard path: bin/j-micx -> java/
-            cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
-            keystorePath = javaDir + "/../config/keystore.jks";
-        }
+        std::string exeDir = getExeDir();
+        std::string cp, keystorePath, javaCmd;
+        resolvePaths(exeDir, cp, keystorePath, javaCmd);
         std::string sinkArg = "-DsinkName=" + m_sinkName;
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 
@@ -148,35 +153,9 @@ bool ServerManager::startWithPCAudio() {
         setpgid(0, 0);
 
         // Run the NEW Java server for PC audio sharing
-        // Get the directory where the executable is located
-        char exePath[PATH_MAX];
-        ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
-        std::string javaDir = ".";
-        if (len != -1) {
-            exePath[len] = '\0';
-            char* dir = dirname(exePath);
-            javaDir = std::string(dir);
-        }
-        
-        // Check if running from AppImage (usr/bin/j-micx)
-        bool isAppImage = (javaDir.find("/usr/bin") != std::string::npos ||
-                          javaDir.find("/AppDir") != std::string::npos);
-
-        std::string cp, keystorePath;
-        std::string javaCmd = "java";
-        if (isAppImage) {
-            // AppImage path: /usr/bin -> /usr/share/j-micx
-            cp = javaDir + "/../share/j-micx/java:" + javaDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
-                 javaDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
-                 javaDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
-            keystorePath = javaDir + "/../share/j-micx/config/keystore.jks";
-            // Use bundled java-wrapper
-            javaCmd = javaDir + "/java-wrapper";
-        } else {
-            // Standard path: bin/j-micx -> java/
-            cp = javaDir + "/../java:java/Java-WebSocket-1.5.3.jar:java/slf4j-api-1.7.36.jar:java/slf4j-simple-1.7.36.jar";
-            keystorePath = javaDir + "/../config/keystore.jks";
-        }
+        std::string exeDir = getExeDir();
+        std::string cp, keystorePath, javaCmd;
+        resolvePaths(exeDir, cp, keystorePath, javaCmd);
         std::string sinkArg = "-DsinkName=" + m_sinkName;
         std::string keystoreArg = "-Dkeystore.path=" + keystorePath;
 

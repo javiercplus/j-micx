@@ -145,7 +145,7 @@ $(JAVA_DIR)/HostServerPC.class: $(JAVA_DIR)/HostServerPC.java $(JAVA_DIR)/Java-W
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."
-	openssl pkcs12 -export -in $(CONFIG_DIR)/cert.pem -inkey $(CONFIG_DIR)/key.pem -out $(CONFIG_DIR)/keystore.p12 -name jmic -password pass:password
+	openssl pkcs12 -export -legacy -in $(CONFIG_DIR)/cert.pem -inkey $(CONFIG_DIR)/key.pem -out $(CONFIG_DIR)/keystore.p12 -name jmic -password pass:password
 	keytool -importkeystore -deststorepass password -destkeypass password -destkeystore $(CONFIG_DIR)/keystore.jks -srckeystore $(CONFIG_DIR)/keystore.p12 -srcstoretype PKCS12 -srcstorepass password -alias jmic -noprompt
 
 # Install
