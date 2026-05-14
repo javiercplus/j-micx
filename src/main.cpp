@@ -683,7 +683,7 @@ int main(int, char**)
                         drawList->AddRect(
                             ImVec2(cursorPos.x - 8, cursorPos.y - 8),
                             ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                            IM_COL32(203, 166, 247, 255), 8, 0, 3);
+                            IM_COL32(203, 166, 247, 255), 8.0f, 3.0f);
 
                         ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                     }
