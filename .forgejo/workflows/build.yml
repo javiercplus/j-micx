@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: codeberg-small
     container:
-      image: 'ghcr.io/void-linux/void-mklive:20250116R1'
+      image: debian:12.8
       options: --privileged
       volumes:
         - /dev:/dev
@@ -20,9 +20,20 @@ jobs:
       # Este paso debe ir PRIMERO y usar shell puro para evitar dependencias de Node
       - name: Install Node.js and dependencies
         run: |
-          xbps-install -Syu xbps
-          xbps-install -yu
-          xbps-install -y nodejs gcc bash make cmake meson ninja pkg-config xxd sed coreutils tar openjdk17 git qrencode-devel SDL2-devel SDL2_image-devel mesa  MesaLib-devel base-devel
+          apt-get update
+          apt-get install -y git ca-certificates wget curl file
+          apt-get install -y \
+          build-essential \
+          pkg-config \
+          libsdl2-dev \
+          libsdl2-image-dev \
+          pulseaudio-utils \
+          libgl1-mesa-dev \
+          libqrencode-dev \
+          openjdk-17-jdk \
+          openssl \
+          libfuse2 \
+          imagemagick
 
       - name: Checkout code
         uses: actions/checkout@v4
