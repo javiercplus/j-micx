@@ -731,9 +731,9 @@ int main(int, char**)
             if (ImGui::BeginTabItem("About")) {
                 ImGui::Spacing();
 
-                ImGui::TextColored(COL_LAVENDER, "J-micx Manager");
+                ImGui::TextColored(COL_LAVENDER, "Version:");
                 ImGui::SameLine();
-                ImGui::TextColored(COL_SUBTEXT, "v1.2.6");
+                ImGui::TextColored(COL_SUBTEXT, "1.2.6");
                 ImGui::Separator();
                 ImGui::Spacing();
 
