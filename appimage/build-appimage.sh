@@ -144,18 +144,33 @@ chmod +x "$APPDIR/usr/bin/j-micx-server"
 # Create Java wrapper script that uses bundled JRE or falls back to system Java
 cat > "$APPDIR/usr/bin/java-wrapper" << 'EOF'
 #!/bin/bash
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-APPDIR="$(dirname "$SCRIPT_DIR")"
+# AppImage runtime establece $APPDIR automáticamente.
+# Si no está definida (ej. tras --appimage-extract), la calculamos.
+if [ -z "$APPDIR" ]; then
+    SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+    APPDIR="$(dirname "$(dirname "$SCRIPT_DIR")")" # Sube desde usr/bin/ a la raíz
+fi
 
-# Try bundled JRE first
-if [ -f "$APPDIR/usr/lib/jvm/jre/bin/java" ]; then
-    exec "$APPDIR/usr/lib/jvm/jre/bin/java" "$@"
+JAVA_BIN="$APPDIR/usr/lib/jvm/jre/bin/java"
+
+if [ -f "$JAVA_BIN" ] && [ -x "$JAVA_BIN" ]; then
+    export JAVA_HOME="$APPDIR/usr/lib/jvm/jre"
+    # Java necesita acceder a sus librerías nativas (libjvm.so, libnet.so, etc.)
+    export LD_LIBRARY_PATH="$JAVA_HOME/lib:$JAVA_HOME/lib/server:${LD_LIBRARY_PATH:-}"
+    export PATH="$JAVA_HOME/bin:$PATH"
+    exec "$JAVA_BIN" "$@"
 else
-    # Fallback to system Java
-    exec java "$@"
+    # Fallback a Java del sistema (solo si está disponible)
+    if command -v java >/dev/null 2>&1; then
+        exec java "$@"
+    else
+        echo "ERROR: No se encontró Java empaquetado ni en el sistema." >&2
+        exit 1
+    fi
 fi
 EOF
 chmod +x "$APPDIR/usr/bin/java-wrapper"
+chmod +x "$APPDIR/usr/lib/jvm/jre/bin/*"
 
 # Download linuxdeploy if not present
 LINUXDEPLOY="$APPIMAGE_DIR/linuxdeploy-x86_64.AppImage"
