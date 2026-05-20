@@ -170,7 +170,6 @@ else
 fi
 EOF
 chmod +x "$APPDIR/usr/bin/java-wrapper"
-chmod +x "$APPDIR/usr/lib/jvm/jre/bin/*"
 
 # Download linuxdeploy if not present
 LINUXDEPLOY="$APPIMAGE_DIR/linuxdeploy-x86_64.AppImage"
