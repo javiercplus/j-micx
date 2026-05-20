@@ -731,14 +731,6 @@ int main(int, char**)
             if (ImGui::BeginTabItem("About")) {
                 ImGui::Spacing();
 
-                // Display logo (64x64)
-                if (g_logoTexture != 0) {
-                    ImGui::Image((ImTextureID)(intptr_t)g_logoTexture, ImVec2(64, 64));
-                } else {
-                    ImGui::Dummy(ImVec2(64, 64));
-                }
-                ImGui::Spacing();
-
                 ImGui::TextColored(COL_LAVENDER, "J-micx Manager");
                 ImGui::SameLine();
                 ImGui::TextColored(COL_SUBTEXT, "v1.2.6");
