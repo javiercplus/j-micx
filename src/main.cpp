@@ -741,7 +741,7 @@ int main(int, char**)
 
                 ImGui::TextColored(COL_LAVENDER, "J-micx Manager");
                 ImGui::SameLine();
-                ImGui::TextColored(COL_SUBTEXT, "v1.0.0");
+                ImGui::TextColored(COL_SUBTEXT, "v1.2.6");
                 ImGui::Separator();
                 ImGui::Spacing();
 
