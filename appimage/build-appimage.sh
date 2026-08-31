@@ -41,6 +41,12 @@ mkdir -p "$APPDIR/usr/share/icons/hicolor/64x64/apps"
 cp "$PROJECT_DIR/bin/j-micx" "$APPDIR/usr/bin/"
 chmod +x "$APPDIR/usr/bin/j-micx"
 
+# Copy audiosacre native Zig binary
+if [ -f "$PROJECT_DIR/bin/audiosacre" ]; then
+    cp "$PROJECT_DIR/bin/audiosacre" "$APPDIR/usr/bin/audiosacre"
+    chmod +x "$APPDIR/usr/bin/audiosacre"
+fi
+
 # Copy logica script
 if [ -f "$PROJECT_DIR/bin/logica" ]; then
     cp "$PROJECT_DIR/bin/logica" "$APPDIR/usr/bin/j-micx-setup"

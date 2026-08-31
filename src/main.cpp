@@ -12,6 +12,7 @@
 #endif
 #include "DeviceManager.h"
 #include "ServerManager.h"
+#include "AdbManager.h"
 #include "QRCode.h"
 #include <vector>
 #include <string>
@@ -450,6 +451,7 @@ int main(int, char**)
     ImVec4 clear_color = COL_BASE;
     DeviceManager deviceManager;
     ServerManager serverManager;
+    AdbManager adbManager;
     bool scrollToBottom = true;
     bool shareSound = false;
 
@@ -692,18 +694,125 @@ int main(int, char**)
                 ImGui::EndTabItem();
             }
 
+            // ===== USB ADB TAB =====
+            if (ImGui::BeginTabItem("USB ADB")) {
+                ImGui::Spacing();
+
+                // Dependency status
+                if (!adbManager.isAdbAvailable()) {
+                    ImGui::TextColored(COL_RED, "adb not found in PATH.");
+                    ImGui::TextColored(COL_SUBTEXT, "Install it with: sudo apt install android-tools-adb");
+                } else if (!adbManager.isAudiosacreAvailable()) {
+                    ImGui::TextColored(COL_RED, "audiosacre command not found in PATH.");
+                    ImGui::TextColored(COL_SUBTEXT, "Build it from the audiosacre/ directory with: zig build");
+                }
+
+                // Device selection: combo listing detected ADB devices
+                static std::vector<AdbDevice> adbDevices;
+                static bool adbDevicesLoaded = false;
+                if (!adbDevicesLoaded) {
+                    adbDevices = adbManager.listDevices();
+                    adbDevicesLoaded = true;
+                }
+                ImGui::TextColored(COL_LAVENDER, "Device:");
+                const std::string currentSerial = adbManager.getSerial();
+                int currentIdx = 0;
+                std::vector<std::string> devLabels;
+                devLabels.push_back("Auto (first device)");
+                for (const auto& d : adbDevices) {
+                    std::string lbl = d.serial;
+                    if (d.state != "device") lbl += " (" + d.state + ")";
+                    devLabels.push_back(lbl);
+                    if (d.serial == currentSerial) currentIdx = (int)devLabels.size() - 1;
+                }
+                ImGui::PushItemWidth(-1);
+                if (ImGui::BeginCombo("##AdbDeviceCombo", devLabels[currentIdx].c_str())) {
+                    for (int i = 0; i < (int)devLabels.size(); i++) {
+                        bool selected = (i == currentIdx);
+                        if (ImGui::Selectable(devLabels[i].c_str(), selected)) {
+                            if (i == 0) adbManager.setSerial("");
+                            else adbManager.setSerial(adbDevices[i - 1].serial);
+                            currentIdx = i;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::PopItemWidth();
+                ImGui::SameLine();
+                if (ImGui::Button("Refresh")) adbDevicesLoaded = false;
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                // Volume control
+                ImGui::TextColored(COL_LAVENDER, "Volume:");
+                static int adbVolume = 100;
+                if (ImGui::SliderInt("##AdbVolume", &adbVolume, 0, 250, "%d%%")) {
+                    adbManager.setVolume(adbVolume);
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Set", ImVec2(60, 0))) {
+                    adbManager.setVolume(adbVolume);
+                }
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+
+                // Start/Stop forwarding button
+                if (adbManager.isRunning()) {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_RED);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_RED_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("STOP AUDIO", ImVec2(-1, 50))) {
+                        adbManager.stop();
+                    }
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
+                } else {
+                    ImGui::PushStyleColor(ImGuiCol_Button, COL_GREEN);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_GREEN_HOVER);
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+                    if (fontBold) ImGui::PushFont(fontBold);
+                    if (ImGui::Button("START USB AUDIO", ImVec2(-1, 50))) {
+                        adbManager.start();
+                    }
+                    if (fontBold) ImGui::PopFont();
+                    ImGui::PopStyleColor(3);
+                }
+                ImGui::Spacing();
+
+                // Status
+                ImGui::Separator();
+                ImGui::Spacing();
+                if (adbManager.isRunning()) {
+                    ImGui::TextColored(COL_GREEN, "Status: FORWARDING");
+                    ImGui::Spacing();
+                    ImGui::TextColored(COL_SAPPHIRE, "PulseAudio Source: %s", adbManager.getSourceName().c_str());
+                    ImGui::TextWrapped("Tap the microphone icon on your Android device to start recording.");
+                } else {
+                    ImGui::TextColored(COL_YELLOW, "Status: STOPPED");
+                }
+                ImGui::Spacing();
+
+                ImGui::EndTabItem();
+            }
+
             // ===== TERMINAL LOG TAB =====
             if (ImGui::BeginTabItem("Terminal Log")) {
                 ImGui::Spacing();
-                ImGui::TextColored(COL_LAVENDER, "Server Output Log:");
+                ImGui::TextColored(COL_LAVENDER, "Output Log:");
                 ImGui::Separator();
                 ImGui::Spacing();
 
                 float footerHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-                ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true);
+                ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footerHeight), true, ImGuiWindowFlags_HorizontalScrollbar);
 
+                // Server log
                 const auto& history = serverManager.getHistory();
-                for (const auto& line : history) {
+                for (size_t si = 0; si < history.size(); si++) {
+                    const auto& line = history[si];
+                    ImGui::PushID((int)si);
                     if (line.find("READY") != std::string::npos ||
                         line.find("started") != std::string::npos ||
                         line.find("connected") != std::string::npos) {
@@ -717,6 +826,31 @@ int main(int, char**)
                     } else {
                         ImGui::TextUnformatted(line.c_str());
                     }
+                    ImGui::PopID();
+                }
+
+                // ADB log
+                const auto& adbHistory = adbManager.getHistory();
+                for (size_t li = 0; li < adbHistory.size(); li++) {
+                    const auto& line = adbHistory[li];
+                    ImGui::PushID((int)li);
+                    if (line.find("[+]") != std::string::npos ||
+                        line.find("connected") != std::string::npos ||
+                        line.find("Streaming") != std::string::npos ||
+                        line.find("granted") != std::string::npos) {
+                        ImGui::TextColored(COL_GREEN, "%s", line.c_str());
+                    } else if (line.find("Error") != std::string::npos ||
+                               line.find("failed") != std::string::npos ||
+                               line.find("not found") != std::string::npos) {
+                        ImGui::TextColored(COL_RED, "%s", line.c_str());
+                    } else if (line.find("Waiting") != std::string::npos ||
+                               line.find("WARNING") != std::string::npos ||
+                               line.find("ACTION") != std::string::npos) {
+                        ImGui::TextColored(COL_YELLOW, "%s", line.c_str());
+                    } else {
+                        ImGui::TextUnformatted(line.c_str());
+                    }
+                    ImGui::PopID();
                 }
 
                 if (scrollToBottom || ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
@@ -724,6 +858,7 @@ int main(int, char**)
                 scrollToBottom = false;
 
                 ImGui::EndChild();
+
                 ImGui::EndTabItem();
             }
 

@@ -16,7 +16,7 @@ BINDIR = $(PREFIX)/bin
 CONFDIR = $(PREFIX)/share/j-micx
 
 # Source Paths
-SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/QRCode.cpp
+SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 
@@ -56,10 +56,10 @@ endif
 ## BUILD RULES
 ##---------------------------------------------------------------------
 
-.PHONY: all clean install uninstall setup java_server cpp_server help appimage
+.PHONY: all clean install uninstall setup java_server cpp_server help appimage audiosacre copy_audiosacre
 
 # Default target - build everything
-all: $(BIN_DIR)/$(EXE) java_server copy_resources copy_java_to_bin
+all: $(BIN_DIR)/$(EXE) java_server audiosacre copy_resources copy_java_to_bin copy_audiosacre
 	@echo "=============================================="
 	@echo "Build complete for $(ECHO_MESSAGE)"
 	@echo "=============================================="
@@ -67,6 +67,7 @@ all: $(BIN_DIR)/$(EXE) java_server copy_resources copy_java_to_bin
 	@echo "Java Server: $(BIN_DIR)/java/HostServer.class"
 	@echo "Keystore: $(CONFIG_DIR)/keystore.jks"
 	@echo "Resources: $(BIN_DIR)/resources/"
+	@echo "Audiosacre: $(BIN_DIR)/audiosacre"
 	@echo "=============================================="
 
 # C++ Executable
@@ -80,6 +81,9 @@ $(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/ServerManager.o: src/ServerManager.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/AdbManager.o: src/AdbManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/QRCode.o: src/QRCode.cpp | $(BUILD_DIR)
@@ -129,6 +133,19 @@ copy_java_to_bin: | $(BIN_DIR)
 	cp $(JAVA_DIR)/*.class $(BIN_DIR)/java/
 	@echo "Java files copied to $(BIN_DIR)/java/"
 
+# Build the audiosacre Zig ADB/USB audio client
+audiosacre:
+	@echo "Building audiosacre (Zig)..."
+	cd audiosacre && zig build --summary none
+	@echo "audiosacre built."
+
+# Copy audiosacre binary to bin
+copy_audiosacre: | $(BIN_DIR)
+	@echo "Copying audiosacre to bin..."
+	cp audiosacre/zig-out/bin/audiosacre $(BIN_DIR)/audiosacre
+	chmod +x $(BIN_DIR)/audiosacre
+	@echo "audiosacre copied to $(BIN_DIR)/audiosacre"
+
 # Java Servers (TWO SEPARATE SERVERS)
 java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFIG_DIR)/keystore.jks
 	@echo "Java servers build complete."
@@ -157,6 +174,7 @@ install: all
 	mkdir -p $(BINDIR)
 	mkdir -p $(CONFDIR)
 	cp $(BIN_DIR)/$(EXE) $(BINDIR)/
+	cp $(BIN_DIR)/audiosacre $(BINDIR)/audiosacre
 	cp $(BIN_DIR)/logica $(BINDIR)/j-micx-setup
 	cp -r $(BIN_DIR)/java/*.jar $(CONFDIR)/
 	cp $(BIN_DIR)/java/*.class $(CONFDIR)/
@@ -172,6 +190,7 @@ install: all
 	@echo "Run the GUI: $(BINDIR)/$(EXE)"
 	@echo "Run the Java server: java -cp $(CONFDIR):$(CONFDIR)/*.jar HostServer"
 	@echo "Setup virtual devices: $(BINDIR)/j-micx-setup"
+	@echo "ADB USB audio (audiosacre): $(BINDIR)/audiosacre"
 	@echo "=============================================="
 
 # Uninstall
@@ -181,6 +200,7 @@ uninstall:
 	@echo "Uninstalling from $(PREFIX)..."
 	@echo "=============================================="
 	rm -f $(BINDIR)/$(EXE)
+	rm -f $(BINDIR)/audiosacre
 	rm -f $(BINDIR)/j-micx-setup
 	rm -rf $(CONFDIR)
 	@echo ""
@@ -193,6 +213,7 @@ clean:
 	@echo "Cleaning build artifacts..."
 	rm -rf $(BUILD_DIR)
 	rm -f $(BIN_DIR)/$(EXE)
+	rm -f $(BIN_DIR)/audiosacre
 	rm -rf $(BIN_DIR)/java
 	rm -rf $(BIN_DIR)/resources
 	rm -f $(CONFIG_DIR)/keystore.p12

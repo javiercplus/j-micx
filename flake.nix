@@ -66,6 +66,9 @@
 
           # QR Code library
           qrencode
+
+          # ADB USB audio forwarding
+          android-tools
         ];
 
         # Build dependencies
@@ -76,6 +79,7 @@
           jdk17
           openssl
           curl
+          zig
           gdb
           clang-tools
           cppcheck
@@ -128,6 +132,12 @@
             # Install main binary - rename to .bin
             cp bin/j-micx $out/bin/j-micx.bin
             chmod +x $out/bin/j-micx.bin
+
+            # Install audiosacre (ADB USB audio forwarding helper)
+            if [ -f bin/audiosacre ]; then
+              cp bin/audiosacre $out/bin/audiosacre
+              chmod +x $out/bin/audiosacre
+            fi
 
             # Install logica script if exists
             if [ -f bin/logica ]; then

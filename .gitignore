@@ -32,3 +32,8 @@ Thumbs.db
 # Nix
 result/
 result-*
+
+# Zig (audiosacre)
+audiosacre/.zig-cache/
+audiosacre/zig-out/
+jre/

@@ -190,8 +190,6 @@ bool ServerManager::startWithPCAudio() {
 }
 
 void ServerManager::stop() {
-    if (!m_running) return;
-
     m_running = false;
     
     if (m_pid > 0) {
