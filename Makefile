@@ -15,6 +15,16 @@ PREFIX ?= /usr/local
 BINDIR = $(PREFIX)/bin
 CONFDIR = $(PREFIX)/share/j-micx
 
+# Java tools (auto-detect javac/keytool from PATH or common JDK locations)
+JAVAC ?= $(shell \
+  command -v javac 2>/dev/null || \
+  ls /usr/lib/jvm/*/bin/javac 2>/dev/null | head -n1 || \
+  echo javac)
+KEYTOOL ?= $(shell \
+  command -v keytool 2>/dev/null || \
+  ls /usr/lib/jvm/*/bin/keytool 2>/dev/null | head -n1 || \
+  echo keytool)
+
 # Source Paths
 SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
@@ -154,16 +164,16 @@ java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFI
 
 $(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
 	@echo "Compiling Java server (mic only)..."
-	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
+	$(JAVAC) -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
 
 $(JAVA_DIR)/HostServerPC.class: $(JAVA_DIR)/HostServerPC.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
 	@echo "Compiling Java server (PC audio sharing)..."
-	javac -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServerPC.java
+	$(JAVAC) -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServerPC.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."
 	openssl pkcs12 -export -legacy -in $(CONFIG_DIR)/cert.pem -inkey $(CONFIG_DIR)/key.pem -out $(CONFIG_DIR)/keystore.p12 -name jmic -password pass:password
-	keytool -importkeystore -deststorepass password -destkeypass password -destkeystore $(CONFIG_DIR)/keystore.jks -srckeystore $(CONFIG_DIR)/keystore.p12 -srcstoretype PKCS12 -srcstorepass password -alias jmic -noprompt
+	$(KEYTOOL) -importkeystore -deststorepass password -destkeypass password -destkeystore $(CONFIG_DIR)/keystore.jks -srckeystore $(CONFIG_DIR)/keystore.p12 -srcstoretype PKCS12 -srcstorepass password -alias jmic -noprompt
 
 # Install
 install: all

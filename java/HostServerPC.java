@@ -27,7 +27,6 @@ public class HostServerPC {
     private static final int HTTP_PORT = 8443;
     private static final int WS_PORT = 8444;
     private static final String PC_AUDIO_SINK = "plug-j-sink";
-    private static final String PHONE_MIC_SINK = "plug-j-mic";
 
     // Thread pool for audio processing
     private static final ExecutorService audioExecutor = Executors.newCachedThreadPool(r -> {
@@ -209,6 +208,12 @@ public class HostServerPC {
     }
 
     public static void main(String[] args) throws Exception {
+        // Make sure the mic feed sink + plug-j-mic source exist before any phone
+        // mic stream starts. Otherwise ffmpeg's pulse output would silently fall
+        // back to the default sink and the mic audio would play on the speakers.
+        MicDevices.ensure();
+        Runtime.getRuntime().addShutdownHook(new Thread(MicDevices::cleanup));
+
         SSLContext sslContext = createSSLContext();
 
         HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(HTTP_PORT), 0);
@@ -282,7 +287,7 @@ public class HostServerPC {
             public void onMessage(WebSocket conn, ByteBuffer message) {
                 ConnectionType type = connections.get(conn);
                 if (type == ConnectionType.MIC) {
-                    // Async write to paplay (non-blocking)
+                    // Async write to ffmpeg (non-blocking)
                     OutputStream out = paplayOutputRef.get();
                     if (out != null) {
                         audioExecutor.submit(() -> {
@@ -384,10 +389,16 @@ public class HostServerPC {
             private void startPhoneMic() {
                 try {
                     String[] cmd = {
-                        "paplay",
-                        "--device=" + PHONE_MIC_SINK,
-                        "--raw", "--format=s16le", "--rate=44100", "--channels=1",
-                        "--latency=30000"
+                        "ffmpeg",
+                        "-hide_banner",
+                        "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
+                        "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
+                        "-ar", "44100",          // Input sample rate (44.1 kHz, matching the JS client)
+                        "-ac", "1",              // Mono (1 channel)
+                        "-i", "-",               // Read from stdin (standard input)
+                        "-f", "pulse",           // Force output to PulseAudio/PipeWire
+                        "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
+                        "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
                     };
                     ProcessBuilder pb = new ProcessBuilder(cmd);
                     Process process = pb.start();
@@ -396,7 +407,7 @@ public class HostServerPC {
                     OutputStream out = process.getOutputStream();
                     paplayOutputRef.set(out);
 
-                    System.out.println("[HostServerPC] Phone mic -> " + PHONE_MIC_SINK + " (async)");
+                    System.out.println("[HostServerPC] Phone mic -> " + MicDevices.MIC_SINK + " (async via ffmpeg)");
                 } catch (IOException e) {
                     System.err.println("[HostServerPC] Phone mic failed: " + e.getMessage());
                 }

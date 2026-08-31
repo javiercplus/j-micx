@@ -13,7 +13,6 @@ public class HostServer {
 
     private static final int HTTP_PORT = 8443;
     private static final int WS_PORT = 8444;
-    private static final String SINK_NAME = System.getProperty("sinkName", "j-micx-sink");
 
     // Simple HTML page for mobile audio streaming
     private static final String HTML_PAGE = "<!DOCTYPE html>\n" +
@@ -155,6 +154,12 @@ public class HostServer {
     }
 
     public static void main(String[] args) throws Exception {
+        // Make sure the mic feed sink + plug-j-mic source exist before any phone
+        // mic stream starts. Otherwise ffmpeg's pulse output would silently fall
+        // back to the default sink and the mic audio would play on the speakers.
+        MicDevices.ensure();
+        Runtime.getRuntime().addShutdownHook(new Thread(MicDevices::cleanup));
+
         SSLContext sslContext = createSSLContext();
         String serverURL = "https://" + getLocalIP() + ":" + HTTP_PORT + "/";
 
@@ -185,18 +190,21 @@ public class HostServer {
                 System.out.println("Client connected (WebSocket).");
                 try {
                     String[] cmd = {
-                        "paplay",
-                        "--device", SINK_NAME,
-                        "--raw",
-                        "--format=s16le",
-                        "--rate=44100",
-                        "--channels=1",
-                        "--latency=30000"
+                        "ffmpeg",
+                        "-hide_banner",
+                        "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
+                        "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
+                        "-ar", "44100",          // Input sample rate (44.1 kHz, matching the JS client)
+                        "-ac", "1",              // Mono (1 channel)
+                        "-i", "-",               // Read from stdin (standard input)
+                        "-f", "pulse",           // Force output to PulseAudio/PipeWire
+                        "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
+                        "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
                     };
                     paplayProcess = new ProcessBuilder(cmd).start();
                     paplayInput = paplayProcess.getOutputStream();
                 } catch (IOException e) {
-                    System.err.println("Failed to start paplay: " + e.getMessage());
+                    System.err.println("Failed to start ffmpeg: " + e.getMessage());
                 }
             }
 
@@ -225,7 +233,7 @@ public class HostServer {
                         paplayInput.write(bytes);
                         paplayInput.flush();
                     } catch (IOException e) {
-                        System.err.println("Error writing to paplay: " + e.getMessage());
+                        System.err.println("Error writing to ffmpeg: " + e.getMessage());
                     }
                 }
             }

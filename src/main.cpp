@@ -58,6 +58,35 @@ static void installSignalHandlers() {
     signal(SIGILL, signalHandler);
 }
 
+// Helper to get the current default PulseAudio sink name
+static std::string getDefaultSink() {
+    std::string result = "";
+    FILE* pipe = popen("pactl get-default-sink 2>/dev/null", "r");
+    if (pipe) {
+        char buffer[256];
+        while (fgets(buffer, sizeof(buffer), pipe) != NULL) {
+            result += buffer;
+        }
+        pclose(pipe);
+    }
+    if (result.empty()) {
+        // Fallback for older pactl versions without get-default-sink
+        pipe = popen("pactl info 2>/dev/null | grep 'Default Sink:' | sed 's/.*: //'", "r");
+        if (pipe) {
+            char buffer[256];
+            while (fgets(buffer, sizeof(buffer), pipe) != NULL) {
+                result += buffer;
+            }
+            pclose(pipe);
+        }
+    }
+    // Trim trailing whitespace/newlines
+    while (!result.empty() && (result.back() == '\n' || result.back() == '\r' || result.back() == ' ')) {
+        result.pop_back();
+    }
+    return result;
+}
+
 // Helper function to load texture from file for ImGui Image
 static GLuint LoadTextureFromFile(const char* filename) {
     GLuint image = 0;
@@ -454,6 +483,8 @@ int main(int, char**)
     AdbManager adbManager;
     bool scrollToBottom = true;
     bool shareSound = false;
+    std::string savedDefaultSink;   // Original default sink, restored when sharing is disabled
+    bool defaultSinkSaved = false;
 
     bool done = false;
     while (!done) {
@@ -506,22 +537,6 @@ int main(int, char**)
                 ImGui::PushItemWidth(-1);
                 ImGui::InputText("##SourceName", deviceManager.getSourceName(), 128);
                 ImGui::PopItemWidth();
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
-
-                // Link Checkbox - enabled by default
-                static bool linkDevices = true;
-                if (ImGui::Checkbox("Link Sink to Source", &linkDevices)) {
-                    deviceManager.setLinkDevices(linkDevices);
-                }
-                if (linkDevices) {
-                    ImGui::SameLine();
-                    ImGui::TextColored(COL_GREEN, "(Audio routes to Source)");
-                } else {
-                    ImGui::SameLine();
-                    ImGui::TextColored(COL_YELLOW, "(Independent devices)");
-                }
                 ImGui::Spacing();
                 ImGui::Separator();
                 ImGui::Spacing();
@@ -580,17 +595,36 @@ int main(int, char**)
                 
                 // When Share PC Audio is enabled, set plug-j-sink as default sink
                 if (shareSound && !prevShareSound) {
-                    // User just enabled Share PC Audio
+                    // Save the current default sink first so we can restore it when
+                    // sharing is turned off. Otherwise plug-j-sink stays as the system
+                    // default sink and mic-only mode leaks/loops audio through it.
+                    std::string currentDefault = getDefaultSink();
+                    if (!currentDefault.empty() && currentDefault != deviceManager.getSinkName()) {
+                        savedDefaultSink = currentDefault;
+                        defaultSinkSaved = true;
+                        printf("[INFO] Saved default sink: %s\n", currentDefault.c_str());
+                    } else {
+                        defaultSinkSaved = false;
+                        savedDefaultSink.clear();
+                    }
                     std::string sinkName = deviceManager.getSinkName();
                     std::string cmd = "pactl set-default-sink " + sinkName;
                     system(cmd.c_str());
                     printf("[INFO] Set %s as default sink for PC audio sharing\n", sinkName.c_str());
                 }
-                
-                // When Share PC Audio is disabled, restore original default (optional)
+
+                // When Share PC Audio is disabled, restore the original default sink
+                // so plug-j-sink is NOT left as the default output in mic-only mode.
                 if (!shareSound && prevShareSound) {
-                    // User just disabled Share PC Audio - optionally restore original
-                    printf("[INFO] Share PC Audio disabled\n");
+                    if (defaultSinkSaved && !savedDefaultSink.empty()) {
+                        std::string cmd = "pactl set-default-sink " + savedDefaultSink;
+                        system(cmd.c_str());
+                        printf("[INFO] Restored default sink: %s\n", savedDefaultSink.c_str());
+                    } else {
+                        printf("[INFO] Share PC Audio disabled\n");
+                    }
+                    defaultSinkSaved = false;
+                    savedDefaultSink.clear();
                 }
                 
                 if (shareSound) {
@@ -962,6 +996,14 @@ int main(int, char**)
         }
         
         SDL_GL_SwapWindow(window);
+    }
+
+    // If the app exits while Share PC Audio is still on, restore the original
+    // default sink so plug-j-sink is not left as the system default output.
+    if (defaultSinkSaved && !savedDefaultSink.empty()) {
+        std::string cmd = "pactl set-default-sink " + savedDefaultSink;
+        system(cmd.c_str());
+        printf("[INFO] Restored default sink on exit: %s\n", savedDefaultSink.c_str());
     }
 
     ImGui_ImplOpenGL3_Shutdown();

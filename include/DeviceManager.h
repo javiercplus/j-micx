@@ -10,9 +10,6 @@ public:
     void toggleDevice();
     bool isActive() const { return m_isActive; }
 
-    void setLinkDevices(bool link);
-    bool isLinkDevices() const { return m_linkDevices; }
-
     // Getters for ImGui modification
     char* getSinkName() { return m_sinkName; }
     char* getSourceName() { return m_sourceName; }
@@ -22,9 +19,12 @@ public:
 
 private:
     std::string execCmd(const char* cmd);
+    bool sinkExists(const char* name);
+    bool sourceExists(const char* name);
+    bool remapWiredToSink();
+    void unloadAllModules();
 
     bool m_isActive;
-    bool m_linkDevices;
     char m_sinkName[128];
     char m_sourceName[128];
     int m_nullSinkId;

@@ -13,7 +13,7 @@ Turn your Android phone into a high-quality **PC microphone** — over Wi-Fi or 
 | Component | Dependencies |
 |-----------|--------------|
 | **GUI (C++)** | SDL2, SDL2_image, OpenGL 3.0, libqrencode, `pulseaudio-utils` (`pactl`) |
-| **Java Server** | JDK 8+ (bundled in the AppImage), OpenSSL |
+| **Java Server** | JDK 8+ (bundled in the AppImage), OpenSSL, `ffmpeg` (for PCM → PulseAudio playback) |
 | **USB ADB** | `adb`, `zig` (to build `audiosacre`) |
 | **Build** | GCC/G++, pkg-config, GNU Make |
 
