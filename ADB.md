@@ -11,6 +11,8 @@ To use USB ADB mode you need:
   - Ubuntu/Debian: `sudo apt install android-tools-adb`
 - `audiosacre` (native ADB audio forwarding helper, built from the `audiosacre/` directory)
   - `zig build` inside `audiosacre/`, then make sure the binary is in your `PATH`
+- **AudioSource app installed on your Android device** (download it from F-Droid):  
+  <https://f-droid.org/packages/fr.dzx.audiosource/>
 - An Android device with **USB debugging** enabled (Settings → Developer options → USB debugging)
 - The `plugdev` group membership so the device is accessible over USB
 
@@ -34,9 +36,11 @@ You should see `plugdev` in the output.
 
 ## Setting up the phone
 
-1. Enable **Developer options**: Settings → About phone → tap "Build number" 7 times.
-2. In **Developer options**, enable **USB debugging**.
-3. Plug the phone into your PC with a USB cable and accept the debugging prompt
+1. Install the **AudioSource** app on your device from F-Droid:  
+   <https://f-droid.org/packages/fr.dzx.audiosource/>
+2. Enable **Developer options**: Settings → About phone → tap "Build number" 7 times.
+3. In **Developer options**, enable **USB debugging**.
+4. Plug the phone into your PC with a USB cable and accept the debugging prompt
    on the phone ("Allow USB debugging").
 
 ## Connecting
@@ -60,6 +64,7 @@ then starts forwarding audio from the device.
 | Device shows `unauthorized` in the list | Accept the debugging prompt on the phone and re-plug it |
 | Device doesn't show up at all | Check `adb devices`. Make sure you're in the `plugdev` group and logged in again after `sudo usermod -aG plugdev $USER` |
 | `audiosacre command not found` | Build it: `cd audiosacre && zig build`, then add `audiosacre/zig-out/bin` to your `PATH` |
+| No audio from the phone | Make sure the **AudioSource** app is installed on the device and tap its microphone icon |
 
 ## Command reference
 

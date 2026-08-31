@@ -50,7 +50,7 @@ nix run       # build and run
 |------|-----|
 | **Virtual audio device** | Open the `Audio Driver` tab, give it a name, toggle it on |
 | **Wi-Fi streaming (Mic-J)** | Start the server, open the URL/QR on your phone, accept the cert, press Start |
-| **USB microphone (ADB)** | Enable USB debugging on your phone, plug it in, go to the `USB ADB` tab, press **START USB AUDIO**. See [ADB.md](ADB.md) |
+| **USB microphone (ADB)** | Install the AudioSource app on your phone from F-Droid, enable USB debugging, plug it in, go to the `USB ADB` tab, press **START USB AUDIO**. See [ADB.md](ADB.md) |
 
 > ⚠️ To access Android devices over USB you must be in the `plugdev` group:
 >
