@@ -14,6 +14,7 @@
 #include "ServerManager.h"
 #include "AdbManager.h"
 #include "QRCode.h"
+#include "TrayManager.h"
 #include <vector>
 #include <string>
 #include <unistd.h>
@@ -34,6 +35,13 @@
 
 // Global texture for logo
 static GLuint g_logoTexture = 0;
+
+// Graceful exit flag for SIGINT / SIGTERM
+static volatile sig_atomic_t g_quitRequested = 0;
+
+static void quitSignalHandler(int /*signum*/) {
+    g_quitRequested = 1;
+}
 
 // Signal handler for debugging crashes
 static void signalHandler(int signum) {
@@ -56,6 +64,8 @@ static void installSignalHandlers() {
     signal(SIGSEGV, signalHandler);
     signal(SIGFPE, signalHandler);
     signal(SIGILL, signalHandler);
+    signal(SIGINT, quitSignalHandler);
+    signal(SIGTERM, quitSignalHandler);
 }
 
 // Helper to get the current default PulseAudio sink name
@@ -244,14 +254,14 @@ void SetupMaterialDarkStyle() {
     style.ScrollbarSize = 12;
     style.GrabMinSize = 14;
 
-    // Rounded corners
-    style.WindowRounding = 12;
-    style.ChildRounding = 12;
-    style.FrameRounding = 8;
-    style.PopupRounding = 12;
-    style.ScrollbarRounding = 8;
-    style.GrabRounding = 8;
-    style.TabRounding = 8;
+    // Sharp corners (no rounding)
+    style.WindowRounding = 0;
+    style.ChildRounding = 0;
+    style.FrameRounding = 0;
+    style.PopupRounding = 0;
+    style.ScrollbarRounding = 0;
+    style.GrabRounding = 0;
+    style.TabRounding = 0;
 
     // No borders
     style.WindowBorderSize = 0;
@@ -481,22 +491,126 @@ int main(int, char**)
     DeviceManager deviceManager;
     ServerManager serverManager;
     AdbManager adbManager;
+    TrayManager trayManager;
+    trayManager.init(logoPath);
+
     bool scrollToBottom = true;
     bool shareSound = false;
     std::string savedDefaultSink;   // Original default sink, restored when sharing is disabled
     bool defaultSinkSaved = false;
+    bool windowHidden = false;
+    bool minimizeToTray = true;
+
+    auto hideToTray = [&]() {
+        if (!windowHidden && trayManager.isAvailable()) {
+            SDL_HideWindow(window);
+            windowHidden = true;
+            printf("[INFO] Minimized to system tray\n");
+        }
+    };
+
+    auto showFromTray = [&]() {
+        if (windowHidden) {
+            SDL_ShowWindow(window);
+            SDL_RestoreWindow(window);
+            SDL_RaiseWindow(window);
+            SDL_GL_MakeCurrent(window, gl_context);
+            windowHidden = false;
+            printf("[INFO] Restored window from system tray\n");
+        } else {
+            SDL_RestoreWindow(window);
+            SDL_RaiseWindow(window);
+        }
+    };
 
     bool done = false;
-    while (!done) {
+    while (!done && !g_quitRequested) {
+        // Process D-Bus system tray events (blocks up to 50ms when hidden to keep CPU near 0%)
+        trayManager.poll(windowHidden ? 50 : 0);
+
+        TrayAction trayAction;
+        while (trayManager.popAction(trayAction)) {
+            switch (trayAction) {
+                case TrayAction::ToggleWindow:
+                    if (windowHidden) showFromTray();
+                    else hideToTray();
+                    break;
+                case TrayAction::ShowWindow:
+                    showFromTray();
+                    break;
+                case TrayAction::HideWindow:
+                    hideToTray();
+                    break;
+                case TrayAction::ToggleDriver:
+                    deviceManager.toggleDevice();
+                    break;
+                case TrayAction::ToggleServer:
+                    if (serverManager.isRunning()) {
+                        serverManager.stop();
+                    } else if (shareSound) {
+                        serverManager.startWithPCAudio();
+                    } else {
+                        serverManager.start();
+                    }
+                    break;
+                case TrayAction::ToggleAdb:
+                    if (adbManager.isRunning()) {
+                        adbManager.stop();
+                    } else {
+                        adbManager.start();
+                    }
+                    break;
+                case TrayAction::Quit:
+                    done = true;
+                    break;
+            }
+        }
+
+        bool suppressedQuit = false;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL2_ProcessEvent(&event);
-            if (event.type == SDL_QUIT) done = true;
             if (event.type == SDL_WINDOWEVENT &&
-                event.window.event == SDL_WINDOWEVENT_CLOSE &&
                 event.window.windowID == SDL_GetWindowID(window)) {
-                done = true;
+                if (event.window.event == SDL_WINDOWEVENT_CLOSE) {
+                    if (trayManager.isAvailable() && minimizeToTray) {
+                        hideToTray();
+                        suppressedQuit = true;
+                        // SDL2 queues SDL_QUIT right after closing the last window
+                        SDL_FlushEvent(SDL_QUIT);
+                    } else {
+                        done = true;
+                    }
+                } else if (event.window.event == SDL_WINDOWEVENT_MINIMIZED) {
+                    if (trayManager.isAvailable() && minimizeToTray) {
+                        hideToTray();
+                    }
+                }
+            } else if (event.type == SDL_QUIT && !suppressedQuit) {
+                if (trayManager.isAvailable() && minimizeToTray && windowHidden) {
+                    // Ignore delayed SDL_QUIT emitted from hiding the only window
+                } else {
+                    done = true;
+                }
             }
+        }
+
+        // Sync tray tooltip and context menu labels with live state
+        TrayState currentTrayState;
+        currentTrayState.windowHidden = windowHidden;
+        currentTrayState.driverActive = deviceManager.isActive();
+        currentTrayState.serverRunning = serverManager.isRunning();
+        currentTrayState.adbRunning = adbManager.isRunning();
+        trayManager.updateState(currentTrayState);
+
+        if (done || g_quitRequested) {
+            break;
+        }
+
+        // Skip OpenGL rendering while minimized to system tray
+        // (avoids blocking on Wayland frame callbacks and keeps CPU/GPU idle)
+        if (windowHidden) {
+            continue;
         }
 
         ImGui_ImplOpenGL3_NewFrame();
@@ -513,16 +627,55 @@ int main(int, char**)
 
         // Header
         ImGui::PushStyleColor(ImGuiCol_Text, COL_LAVENDER);
-        ImGui::Text("J-micx Manager  |  High Quality Audio Streaming");
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("J-micx Manager");
         ImGui::PopStyleColor();
+
+        if (trayManager.isAvailable()) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 4));
+            float checkboxW = ImGui::CalcTextSize("Minimize to tray").x + ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x;
+            float btnW = ImGui::CalcTextSize("To Tray").x + 16.0f;
+            float rightControlsW = checkboxW + ImGui::GetStyle().ItemSpacing.x + btnW;
+            float rightX = ImGui::GetWindowContentRegionMax().x - rightControlsW;
+            if (rightX > ImGui::GetCursorPosX()) {
+                ImGui::SameLine(rightX);
+            } else {
+                ImGui::SameLine();
+            }
+            ImGui::Checkbox("Minimize to tray", &minimizeToTray);
+            ImGui::SameLine();
+            if (ImGui::Button("To Tray", ImVec2(btnW, 0))) {
+                hideToTray();
+            }
+            ImGui::PopStyleVar();
+        } else {
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
+            ImGui::Text(" |  High Quality Audio Streaming");
+            ImGui::PopStyleColor();
+        }
         ImGui::Separator();
         ImGui::Spacing();
 
-        // Tabs
+        // Tabs (no horizontal spacing between tab buttons, 1px vertical divider between tabs)
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(0.0f, 8.0f));
         if (ImGui::BeginTabBar("MainTabs")) {
+            auto drawTabDivider = []() {
+                ImVec2 rMin = ImGui::GetItemRectMin();
+                ImVec2 rMax = ImGui::GetItemRectMax();
+                if (rMax.x > rMin.x && rMax.y > rMin.y) {
+                    float y1 = rMin.y + 1.0f;
+                    float y2 = rMax.y - ImGui::GetStyle().TabBarBorderSize;
+                    ImGui::GetWindowDrawList()->AddRectFilled(
+                        ImVec2(rMin.x, y1),
+                        ImVec2(rMin.x + 1.0f, y2),
+                        ImGui::GetColorU32(COL_BASE));
+                }
+            };
 
             // ===== AUDIO DRIVER TAB =====
             if (ImGui::BeginTabItem("Audio Driver")) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(8.0f, 8.0f));
                 ImGui::Spacing();
 
                 // Sink Name
@@ -582,11 +735,15 @@ int main(int, char**)
                     ImGui::TextColored(COL_RED, "Status: INACTIVE");
                 }
 
+                ImGui::PopStyleVar();
                 ImGui::EndTabItem();
             }
 
             // ===== HOST SERVER TAB =====
-            if (ImGui::BeginTabItem("Host Server")) {
+            bool hostTabOpen = ImGui::BeginTabItem("Host Server");
+            drawTabDivider();
+            if (hostTabOpen) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(8.0f, 8.0f));
                 ImGui::Spacing();
 
                 // Share Sound Checkbox
@@ -702,7 +859,7 @@ int main(int, char**)
                         drawList->AddRectFilled(
                             ImVec2(cursorPos.x - 8, cursorPos.y - 8),
                             ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                            IM_COL32(255, 255, 255, 255), 8);
+                            IM_COL32(255, 255, 255, 255), 0.0f);
 
                         // Black QR modules
                         for (int y = 0; y < qrSize; y++) {
@@ -719,17 +876,21 @@ int main(int, char**)
                         drawList->AddRect(
                             ImVec2(cursorPos.x - 8, cursorPos.y - 8),
                             ImVec2(cursorPos.x + qrPixelSize + 8, cursorPos.y + qrPixelSize + 8),
-                            IM_COL32(203, 166, 247, 255), 8.0f, 3.0f);
+                            IM_COL32(203, 166, 247, 255), 0.0f, 0, 3.0f);
 
                         ImGui::Dummy(ImVec2(qrPixelSize, qrPixelSize));
                     }
                 }
 
+                ImGui::PopStyleVar();
                 ImGui::EndTabItem();
             }
 
             // ===== USB ADB TAB =====
-            if (ImGui::BeginTabItem("USB ADB")) {
+            bool adbTabOpen = ImGui::BeginTabItem("USB ADB");
+            drawTabDivider();
+            if (adbTabOpen) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(8.0f, 8.0f));
                 ImGui::Spacing();
 
                 // Dependency status
@@ -829,11 +990,15 @@ int main(int, char**)
                 }
                 ImGui::Spacing();
 
+                ImGui::PopStyleVar();
                 ImGui::EndTabItem();
             }
 
             // ===== TERMINAL LOG TAB =====
-            if (ImGui::BeginTabItem("Terminal Log")) {
+            bool logTabOpen = ImGui::BeginTabItem("Terminal Log");
+            drawTabDivider();
+            if (logTabOpen) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(8.0f, 8.0f));
                 ImGui::Spacing();
                 ImGui::TextColored(COL_LAVENDER, "Output Log:");
                 ImGui::Separator();
@@ -893,11 +1058,15 @@ int main(int, char**)
 
                 ImGui::EndChild();
 
+                ImGui::PopStyleVar();
                 ImGui::EndTabItem();
             }
 
             // ===== ABOUT TAB =====
-            if (ImGui::BeginTabItem("About")) {
+            bool aboutTabOpen = ImGui::BeginTabItem("About");
+            drawTabDivider();
+            if (aboutTabOpen) {
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(8.0f, 8.0f));
                 ImGui::Spacing();
 
                 ImGui::TextColored(COL_LAVENDER, "Version:");
@@ -970,11 +1139,13 @@ int main(int, char**)
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
 
+                ImGui::PopStyleVar();
                 ImGui::EndTabItem();
             }
 
             ImGui::EndTabBar();
         }
+        ImGui::PopStyleVar();
 
         ImGui::End();
 
@@ -997,6 +1168,9 @@ int main(int, char**)
         
         SDL_GL_SwapWindow(window);
     }
+
+    // Cleanly unregister system tray before tearing down SDL/OpenGL
+    trayManager.shutdown();
 
     // If the app exits while Share PC Audio is still on, restore the original
     // default sink so plug-j-sink is not left as the system default output.

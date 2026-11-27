@@ -21,24 +21,25 @@ jobs:
       - name: Install Node.js and dependencies
         run: |
           apt-get update
-          apt-get install -y git ca-certificates wget curl file
+          apt-get install -y git ca-certificates wget curl file xz-utils
           apt-get install -y \
           build-essential \
           pkg-config nodejs \
-          libsdl2-dev  fuse \
+          libsdl2-dev fuse \
           libsdl2-image-dev \
           pulseaudio-utils \
           libgl1-mesa-dev \
           libqrencode-dev \
+          libdbus-1-dev \
           openjdk-17-jdk \
           openssl \
           libfuse2 \
           imagemagick sudo
-          ZIG_VERSION=$(curl -s "https://api.github.com/repos/ziglang/zig/releases/latest" | grep -Po '"tag_name": "\K[0-9.]+')
-          wget -qO zig.tar.xz https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz
-          mkdir /opt/zig
+          ZIG_VERSION="0.17.1"
+          wget -qO zig.tar.xz "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz"
+          mkdir -p /opt/zig
           sudo tar xf zig.tar.xz --strip-components=1 -C /opt/zig
-          sudo ln -s /opt/zig/zig /usr/local/bin/zig
+          sudo ln -sf /opt/zig/zig /usr/local/bin/zig
           zig version
           rm -rf zig.tar.xz
 

@@ -51,6 +51,9 @@ if hasNixpkgs then
       # QR Code library
       qrencode
 
+      # System tray (D-Bus StatusNotifierItem)
+      dbus
+
       # C/C++ toolchain
       gcc
       gdb

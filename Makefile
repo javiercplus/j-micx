@@ -26,7 +26,7 @@ KEYTOOL ?= $(shell \
   echo keytool)
 
 # Source Paths
-SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp
+SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp src/TrayManager.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 
@@ -52,7 +52,9 @@ ifeq ($(UNAME_S), Linux)
 	LIBS += $(LINUX_GL_LIBS) -ldl `pkg-config --libs sdl2` -lpthread
 	LIBS += `pkg-config --libs libqrencode`
 	LIBS += `pkg-config --libs SDL2_image`
+	LIBS += `pkg-config --libs dbus-1`
 	CXXFLAGS += `pkg-config --cflags sdl2`
+	CXXFLAGS += `pkg-config --cflags dbus-1`
 endif
 
 ifeq ($(UNAME_S), Darwin)
@@ -97,6 +99,9 @@ $(BUILD_DIR)/AdbManager.o: src/AdbManager.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/QRCode.o: src/QRCode.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/TrayManager.o: src/TrayManager.cpp include/TrayManager.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/imgui.o: $(IMGUI_DIR)/imgui.cpp | $(BUILD_DIR)
@@ -150,7 +155,7 @@ audiosacre:
 	@echo "audiosacre built."
 
 # Copy audiosacre binary to bin
-copy_audiosacre: | $(BIN_DIR)
+copy_audiosacre: audiosacre | $(BIN_DIR)
 	@echo "Copying audiosacre to bin..."
 	cp audiosacre/zig-out/bin/audiosacre $(BIN_DIR)/audiosacre
 	chmod +x $(BIN_DIR)/audiosacre

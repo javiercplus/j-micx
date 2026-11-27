@@ -67,6 +67,9 @@
           # QR Code library
           qrencode
 
+          # System tray (D-Bus StatusNotifierItem)
+          dbus
+
           # ADB USB audio forwarding
           android-tools
         ];

@@ -5,7 +5,10 @@
 // Everyone is permitted to do whatever to this software without restriction.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const linux = std.os.linux;
+
+const WaitStatus = if (builtin.zig_version.major > 0 or builtin.zig_version.minor >= 17) i32 else u32;
 
 extern var environ: [*:null]?[*:0]const u8;
 
@@ -46,13 +49,21 @@ fn getEnvKey(key: []const u8) ?[]const u8 {
 
 const EnvVar = struct { key: []const u8, value: []const u8 };
 
+/// Compatibility wrapper for Zig 0.16 (`dupeZ`) and Zig 0.17+ (`dupeSentinel`).
+fn dupeZ(a: std.mem.Allocator, s: []const u8) ![:0]u8 {
+    if (comptime @hasDecl(std.mem.Allocator, "dupeZ")) {
+        return a.dupeZ(u8, s);
+    }
+    return a.dupeSentinel(u8, s, 0);
+}
+
 /// Build a null-terminated argv array from the given strings (in parent, before fork).
 /// `prog` may be a bare name to be resolved via PATH.
 fn buildArgv(a: std.mem.Allocator, args: []const []const u8) ![*:null]const ?[*:0]const u8 {
     const ptrs = try a.alloc(?[*:0]const u8, args.len + 1);
     var i: usize = 0;
     while (i < args.len) : (i += 1) {
-        ptrs[i] = try a.dupeZ(u8, args[i]);
+        ptrs[i] = try dupeZ(a, args[i]);
     }
     ptrs[args.len] = null;
     return @ptrCast(ptrs);
@@ -71,7 +82,7 @@ fn buildEnvp(a: std.mem.Allocator, overrides: []const EnvVar) ![*:null]const ?[*
     }
     var oi: usize = 0;
     while (oi < overrides.len) : (oi += 1) {
-        const buf = try a.dupeZ(u8, try std.fmt.allocPrint(a, "{s}={s}", .{ overrides[oi].key, overrides[oi].value }));
+        const buf = try dupeZ(a, try std.fmt.allocPrint(a, "{s}={s}", .{ overrides[oi].key, overrides[oi].value }));
         ptrs[count + oi] = buf.ptr;
     }
     ptrs[total - 1] = null;
@@ -81,13 +92,13 @@ fn buildEnvp(a: std.mem.Allocator, overrides: []const EnvVar) ![*:null]const ?[*
 /// Resolve a bare command name to its absolute path via PATH.
 fn resolvePath(a: std.mem.Allocator, name: []const u8) ?[:0]const u8 {
     if (std.mem.indexOfScalar(u8, name, '/') != null) {
-        return a.dupeZ(u8, name) catch null;
+        return dupeZ(a, name) catch null;
     }
     const path = getEnvKey("PATH") orelse "/usr/bin:/bin";
     var it = std.mem.splitScalar(u8, path, ':');
     while (it.next()) |dir| {
         const cand_join = std.fs.path.join(a, &.{ dir, name }) catch continue;
-        const cand = a.dupeZ(u8, cand_join) catch {
+        const cand = dupeZ(a, cand_join) catch {
             a.free(cand_join);
             continue;
         };
@@ -188,7 +199,7 @@ fn spawn(a: std.mem.Allocator, opts: SpawnOpts) !SpawnResult {
         out_bufs[0] = collected;
     }
 
-    var status: u32 = 0;
+    var status: WaitStatus = 0;
     if (opts.wait) {
         while (true) {
             const wr = linux.waitpid(pid, &status, 0);
@@ -198,7 +209,7 @@ fn spawn(a: std.mem.Allocator, opts: SpawnOpts) !SpawnResult {
         }
     }
 
-    return .{ .pid = pid, .exit_status = status, .out = out_bufs, .stdin_fd = stdin_fd };
+    return .{ .pid = pid, .exit_status = @bitCast(status), .out = out_bufs, .stdin_fd = stdin_fd };
 }
 
 fn run(a: std.mem.Allocator, argv: []const []const u8, env: []const EnvVar) !u32 {
@@ -490,7 +501,7 @@ fn bridge(a: std.mem.Allocator, name: []const u8) !void {
                     logln("[PIPEWIRE] Sink disappeared, restarting", .{});
                     _ = linux.close(sock);
                     _ = linux.close(stdin_fd);
-                    var st: u32 = 0;
+                    var st: WaitStatus = 0;
                     _ = linux.waitpid(r.pid, &st, 0);
                     return;
                 }
@@ -500,7 +511,7 @@ fn bridge(a: std.mem.Allocator, name: []const u8) !void {
 
         _ = linux.close(sock);
         _ = linux.close(stdin_fd);
-        var status: u32 = 0;
+        var status: WaitStatus = 0;
         _ = linux.waitpid(r.pid, &status, 0);
 
         if (attempts < max_attempts - 1) {
