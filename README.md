@@ -1,5 +1,7 @@
 # j-micx
 
+<img width="619" height="596" alt="image" src="https://github.com/user-attachments/assets/98f701b7-d7d6-4951-a172-97ab6fd77464" />
+
 Use your Android phone as a PC microphone over Wi-Fi or USB, and manage virtual PulseAudio/PipeWire audio devices.
 
 ## Features
