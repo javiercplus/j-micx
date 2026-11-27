@@ -280,10 +280,18 @@ int main(int, char**)
     // Install signal handlers for better crash debugging
     installSignalHandlers();
 
+    // Do not inhibit desktop screensaver / screen locking (SDL2 disables it by default for games)
+    SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+#ifdef SDL_HINT_APP_NAME
+    SDL_SetHint(SDL_HINT_APP_NAME, "J-micx Manager");
+#endif
+
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0) {
         printf("Error: %s\n", SDL_GetError());
         return -1;
     }
+
+    SDL_EnableScreenSaver();
 
     // Initialize SDL_image BEFORE loading any images
     int imgFlags = IMG_INIT_PNG;
