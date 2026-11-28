@@ -37,15 +37,11 @@ static void resolvePaths(const std::string& exeDir, std::string& cp, std::string
     bool isAppImage = (exeDir.find("/usr/bin") != std::string::npos ||
                        exeDir.find("/AppDir") != std::string::npos);
     if (isAppImage) {
-        cp = exeDir + "/../share/j-micx/java:" + exeDir + "/../share/j-micx/java/Java-WebSocket-1.5.3.jar:" +
-             exeDir + "/../share/j-micx/java/slf4j-api-1.7.36.jar:" +
-             exeDir + "/../share/j-micx/java/slf4j-simple-1.7.36.jar";
+        cp = exeDir + "/../share/j-micx/java";
         keystorePath = exeDir + "/../share/j-micx/config/keystore.jks";
         javaCmd = exeDir + "/java-wrapper";
     } else {
-        cp = exeDir + "/../java:" + exeDir + "/../java/Java-WebSocket-1.5.3.jar:" +
-             exeDir + "/../java/slf4j-api-1.7.36.jar:" +
-             exeDir + "/../java/slf4j-simple-1.7.36.jar";
+        cp = exeDir + "/../java";
         keystorePath = exeDir + "/../config/keystore.jks";
         javaCmd = "java";
     }
@@ -60,14 +56,13 @@ ServerManager::~ServerManager() {
 bool ServerManager::start() {
     if (m_running) return false;
 
-    // Kill any existing Java server on ports 8443/8444
+    // Kill any existing Java server on port 8443
     stop(); // Stop our own server if running
     system("pkill -f 'java.*HostServer' 2>/dev/null || true");
     system("pkill -f 'java.*HostServerPC' 2>/dev/null || true");
-    
-    // Check if ports are in use and kill processes using them
+
+    // Check if port 8443 is in use and kill processes using it
     system("fuser -k 8443/tcp 2>/dev/null || true");
-    system("fuser -k 8444/tcp 2>/dev/null || true");
 
     // Small delay to ensure port is freed
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -126,14 +121,13 @@ bool ServerManager::start() {
 bool ServerManager::startWithPCAudio() {
     if (m_running) return false;
 
-    // Kill any existing Java server on ports 8443/8444
+    // Kill any existing Java server on port 8443
     stop(); // Stop our own server if running
     system("pkill -f 'java.*HostServer' 2>/dev/null || true");
     system("pkill -f 'java.*HostServerPC' 2>/dev/null || true");
-    
-    // Check if ports are in use and kill processes using them
+
+    // Check if port 8443 is in use and kill processes using it
     system("fuser -k 8443/tcp 2>/dev/null || true");
-    system("fuser -k 8444/tcp 2>/dev/null || true");
 
     // Small delay to ensure port is freed
     std::this_thread::sleep_for(std::chrono::milliseconds(300));

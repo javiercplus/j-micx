@@ -54,7 +54,6 @@ if [ -f "$PROJECT_DIR/bin/logica" ]; then
 fi
 
 # Copy Java files
-cp "$PROJECT_DIR/bin/java/"*.jar "$APPDIR/usr/share/j-micx/java/" 2>/dev/null || true
 cp "$PROJECT_DIR/bin/java/"*.class "$APPDIR/usr/share/j-micx/java/" 2>/dev/null || true
 
 # Bundle JRE (download if not present)
@@ -143,7 +142,7 @@ cat > "$APPDIR/usr/bin/j-micx-server" << 'EOF'
 #!/bin/bash
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 JAVA_DIR="$SCRIPT_DIR/../share/j-micx/java"
-exec java -cp "$JAVA_DIR:$JAVA_DIR/*.jar" HostServer "$@"
+exec java -cp "$JAVA_DIR" HostServer "$@"
 EOF
 chmod +x "$APPDIR/usr/bin/j-micx-server"
 

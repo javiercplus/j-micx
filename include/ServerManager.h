@@ -31,7 +31,6 @@ private:
     void readProcessOutput();
 
     std::atomic<bool> m_running;
-    std::atomic<bool> m_sharingAudio;
     pid_t m_pid;
     std::thread m_readThread;
 

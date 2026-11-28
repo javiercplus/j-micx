@@ -26,7 +26,7 @@ KEYTOOL ?= $(shell \
   echo keytool)
 
 # Source Paths
-SOURCES = src/main.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp src/TrayManager.cpp
+SOURCES = src/main.cpp src/AppStyle.cpp src/AppUI.cpp src/DeviceManager.cpp src/ServerManager.cpp src/AdbManager.cpp src/QRCode.cpp src/TrayManager.cpp src/TrayMenu.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_sdl2.cpp $(IMGUI_DIR)/backends/imgui_impl_opengl3.cpp
 
@@ -86,7 +86,13 @@ all: $(BIN_DIR)/$(EXE) java_server audiosacre copy_resources copy_java_to_bin co
 $(BIN_DIR)/$(EXE): $(OBJS) | $(BIN_DIR)
 	$(CXX) -o $@ $(OBJS) $(CXXFLAGS) $(LIBS)
 
-$(BUILD_DIR)/main.o: src/main.cpp include/TrayManager.h include/SingleInstance.h | $(BUILD_DIR)
+$(BUILD_DIR)/main.o: src/main.cpp include/AppStyle.h include/AppUI.h include/TrayManager.h include/SingleInstance.h | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/AppStyle.o: src/AppStyle.cpp include/AppStyle.h | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/AppUI.o: src/AppUI.cpp include/AppUI.h include/AppStyle.h include/QRCode.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)
@@ -101,7 +107,10 @@ $(BUILD_DIR)/AdbManager.o: src/AdbManager.cpp | $(BUILD_DIR)
 $(BUILD_DIR)/QRCode.o: src/QRCode.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(BUILD_DIR)/TrayManager.o: src/TrayManager.cpp include/TrayManager.h | $(BUILD_DIR)
+$(BUILD_DIR)/TrayManager.o: src/TrayManager.cpp include/TrayManager.h include/TrayDBusHelpers.h | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BUILD_DIR)/TrayMenu.o: src/TrayMenu.cpp include/TrayManager.h include/TrayDBusHelpers.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/imgui.o: $(IMGUI_DIR)/imgui.cpp | $(BUILD_DIR)
@@ -141,10 +150,9 @@ copy_resources: | $(BIN_DIR)
 	@echo "Resources copied to $(BIN_DIR)/resources/"
 
 # Copy Java files to bin (for portable execution)
-copy_java_to_bin: | $(BIN_DIR)
+copy_java_to_bin: java_server | $(BIN_DIR)
 	@echo "Copying Java files to bin..."
 	mkdir -p $(BIN_DIR)/java
-	cp $(JAVA_DIR)/*.jar $(BIN_DIR)/java/
 	cp $(JAVA_DIR)/*.class $(BIN_DIR)/java/
 	@echo "Java files copied to $(BIN_DIR)/java/"
 
@@ -191,7 +199,6 @@ install: all
 	cp $(BIN_DIR)/$(EXE) $(BINDIR)/
 	cp $(BIN_DIR)/audiosacre $(BINDIR)/audiosacre
 	cp $(BIN_DIR)/logica $(BINDIR)/j-micx-setup
-	cp -r $(BIN_DIR)/java/*.jar $(CONFDIR)/
 	cp $(BIN_DIR)/java/*.class $(CONFDIR)/
 	cp $(CONFIG_DIR)/keystore.jks $(CONFDIR)/
 	mkdir -p $(CONFDIR)/resources/font
@@ -203,7 +210,7 @@ install: all
 	@echo "Installation complete."
 	@echo "=============================================="
 	@echo "Run the GUI: $(BINDIR)/$(EXE)"
-	@echo "Run the Java server: java -cp $(CONFDIR):$(CONFDIR)/*.jar HostServer"
+	@echo "Run the Java server: java -cp $(CONFDIR) HostServer"
 	@echo "Setup virtual devices: $(BINDIR)/j-micx-setup"
 	@echo "ADB USB audio (audiosacre): $(BINDIR)/audiosacre"
 	@echo "=============================================="

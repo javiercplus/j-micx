@@ -1,6 +1,7 @@
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
@@ -387,5 +388,33 @@ public class HttpsWsServer {
             }
         }
         return defaultRate;
+    }
+
+    /** Load JKS keystore from -Dkeystore.path (default: keystore.jks) and create a TLS SSLContext. */
+    public static SSLContext createSSLContext() throws Exception {
+        String keystorePath = System.getProperty("keystore.path", "keystore.jks");
+        KeyStore ks = KeyStore.getInstance("JKS");
+        try (InputStream ksIs = new FileInputStream(keystorePath)) {
+            ks.load(ksIs, "password".toCharArray());
+        }
+        KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");
+        kmf.init(ks, "password".toCharArray());
+
+        TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
+        tmf.init(ks);
+
+        SSLContext sslContext = SSLContext.getInstance("TLS");
+        sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
+        return sslContext;
+    }
+
+    /** Resolve the primary LAN IP address (falls back to 127.0.0.1). */
+    public static String getLocalIP() {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.connect(InetAddress.getByName("8.8.8.8"), 10002);
+            return socket.getLocalAddress().getHostAddress();
+        } catch (Exception e) {
+            return "127.0.0.1";
+        }
     }
 }

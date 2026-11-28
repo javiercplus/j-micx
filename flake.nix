@@ -11,23 +11,6 @@
   };
 
   outputs = { self, nixpkgs, flake-utils, imgui }:
-    let
-      # Fetch Java dependencies at evaluation time
-      java-websocket = pkgs: pkgs.fetchurl {
-        url = "https://repo1.maven.org/maven2/org/java-websocket/Java-WebSocket/1.5.3/Java-WebSocket-1.5.3.jar";
-        sha256 = "0gvsbr49lr8ylv4k8gsnd9wyfc4gs5wr15klrmnyfmxnr4fw4vsd";
-      };
-
-      slf4j-api = pkgs: pkgs.fetchurl {
-        url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar";
-        sha256 = "1h512ry8g0nriazg3dqzs6s96502a77drw8vq26nfya97rg5gvyk";
-      };
-
-      slf4j-simple = pkgs: pkgs.fetchurl {
-        url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-simple/1.7.36/slf4j-simple-1.7.36.jar";
-        sha256 = "03y121q18vshi9x1jvx3d85qf41s51qhab8hyjldy96n8gcvwf9g";
-      };
-    in
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
@@ -107,17 +90,10 @@
           nativeBuildInputs = buildDeps ++ [ pkgs.makeWrapper ];
           buildInputs = runtimeDeps;
 
-          # Copy ImGui and Java dependencies
+          # Copy ImGui
           preConfigure = ''
             echo "Setting up ImGui..."
             cp -r ${imgui} imgui
-
-            echo "Setting up Java dependencies..."
-            mkdir -p java
-            cp ${java-websocket pkgs} java/Java-WebSocket-1.5.3.jar
-            cp ${slf4j-api pkgs} java/slf4j-api-1.7.36.jar
-            cp ${slf4j-simple pkgs} java/slf4j-simple-1.7.36.jar
-
             echo "Setup complete."
           '';
 
@@ -149,7 +125,6 @@
             fi
 
             # Install Java files
-            cp java/*.jar $out/share/j-micx/java/ || true
             cp java/*.class $out/share/j-micx/java/ || true
 
             # Install config files
@@ -174,7 +149,7 @@ EOF
             # Create wrapper script for Java server
             cat > $out/bin/j-micx-server << 'EOF'
 #!/bin/sh
-exec ${pkgs.jdk17}/bin/java -cp "$out/share/j-micx/java:$out/share/j-micx/java/*.jar" HostServer "$@"
+exec ${pkgs.jdk17}/bin/java -cp "$out/share/j-micx/java" HostServer "$@"
 EOF
             chmod +x $out/bin/j-micx-server
 
@@ -217,7 +192,7 @@ EOF
             echo "Run the application:"
             echo "  ./bin/j-micx              - Run GUI"
             echo "  xvfb-run ./bin/j-micx     - Run headless"
-            echo "  java -cp java:java/*.jar HostServer  - Run Java server"
+            echo "  java -cp java HostServer  - Run Java server"
             echo ""
             echo "Environment:"
             echo "  Java: $(java -version 2>&1 | head -1)"

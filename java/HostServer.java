@@ -1,6 +1,4 @@
 import java.io.*;
-import java.net.*;
-import java.security.*;
 import javax.net.ssl.*;
 
 public class HostServer {
@@ -180,32 +178,6 @@ public class HostServer {
         "</body>\n" +
         "</html>";
 
-    private static SSLContext createSSLContext() throws Exception {
-        String keystorePath = System.getProperty("keystore.path", "keystore.jks");
-        KeyStore ks = KeyStore.getInstance("JKS");
-        try (InputStream ksIs = new FileInputStream(keystorePath)) {
-            ks.load(ksIs, "password".toCharArray());
-        }
-        KeyManagerFactory kmf = KeyManagerFactory.getInstance("SunX509");
-        kmf.init(ks, "password".toCharArray());
-
-        TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
-        tmf.init(ks);
-
-        SSLContext sslContext = SSLContext.getInstance("TLS");
-        sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
-        return sslContext;
-    }
-
-    private static String getLocalIP() {
-        try (DatagramSocket socket = new DatagramSocket()) {
-            socket.connect(InetAddress.getByName("8.8.8.8"), 10002);
-            return socket.getLocalAddress().getHostAddress();
-        } catch (Exception e) {
-            return "127.0.0.1";
-        }
-    }
-
     public static void main(String[] args) throws Exception {
         // Make sure the mic feed sink + plug-j-mic source exist before any phone
         // mic stream starts. Otherwise ffmpeg's pulse output would silently fall
@@ -213,7 +185,7 @@ public class HostServer {
         MicDevices.ensure();
         Runtime.getRuntime().addShutdownHook(new Thread(MicDevices::cleanup));
 
-        SSLContext sslContext = createSSLContext();
+        SSLContext sslContext = HttpsWsServer.createSSLContext();
 
         HttpsWsServer server = new HttpsWsServer(
             HTTP_PORT,
@@ -285,7 +257,7 @@ public class HostServer {
 
         server.start();
 
-        String ip = getLocalIP();
+        String ip = HttpsWsServer.getLocalIP();
         System.out.println("\n==================================================");
         System.out.println("  SERVER READY");
         System.out.println("  Open on your phone: https://" + ip + ":" + HTTP_PORT);

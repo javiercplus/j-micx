@@ -93,7 +93,7 @@ if hasNixpkgs then
       echo ""
       echo "Build:  make && ./bin/j-micx"
       echo "Headless: xvfb-run ./bin/j-micx"
-      echo "Java Server: java -cp java:java/*.jar HostServer"
+      echo "Java Server: java -cp java HostServer"
       echo "=============================================="
     '';
   }

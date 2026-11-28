@@ -138,7 +138,10 @@ public class MicDevices {
 
     private static String pactl(String... args) {
         try {
-            Process p = new ProcessBuilder(args).start();
+            List<String> cmd = new ArrayList<>(args.length + 1);
+            cmd.add("pactl");
+            Collections.addAll(cmd, args);
+            Process p = new ProcessBuilder(cmd).start();
             String out = readAll(p.getInputStream());
             p.waitFor();
             String id = out.trim();
