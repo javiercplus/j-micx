@@ -103,19 +103,7 @@ $SUDO install -Dm644 resources/brand/logo.svg /usr/share/icons/hicolor/scalable/
 $SUDO install -Dm644 resources/brand/logo.png /usr/share/icons/hicolor/64x64/apps/j-micx.png
 
 # Desktop file estandar para el catalogo (Name con mayuscula para aplicaciones GUI)
-$SUDO tee /usr/share/applications/j-micx.desktop > /dev/null <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=J-micx
-GenericName=Audio Streaming Manager
-Comment=Audio streaming manager - Use your phone as a PC microphone
-Exec=j-micx
-Icon=j-micx
-Categories=AudioVideo;Audio;
-Keywords=audio;microphone;streaming;phone;
-StartupWMClass=j-micx
-Terminal=false
-EOF
+$SUDO install -Dm644 resources/j-micx.desktop /usr/share/applications/j-micx.desktop
 
 echo "=== 6/7 Deploy con quick-sharun ==="
 wget --retry-connrefused --tries=30 "$SHARUN_URL" -O ./quick-sharun
@@ -193,35 +181,52 @@ PACKAGER="${PACKAGER:-squashfs}"
 echo "=== 7/7 Empaquetar (PACKAGER=$PACKAGER) ==="
 export OUTPATH OUTNAME UPINFO
 if [ "$PACKAGER" = "squashfs" ]; then
-    d="$(find AppDir -name 'j-micx.desktop' -type f | head -n 1)"
-    i="$(find AppDir -name 'j-micx.svg' -type f | head -n 1)"
-    p="$(find AppDir -name 'j-micx.png' -o -name 'logo.png' 2>/dev/null | head -n 1)"
-    [ -n "$d" ] || { echo "FATAL: .desktop no desplegado" >&2; exit 1; }
-
-    # El estándar AppImage y appdir-lint.sh requieren EXACTAMENTE UN archivo .desktop en la raíz de AppDir
-    rm -f AppDir/*.desktop
-    if [ "$d" != "AppDir/j-micx.desktop" ]; then
-        ln -sf "$(realpath --relative-to=AppDir "$d")" AppDir/j-micx.desktop
+    # 1. Asegurar que j-micx.desktop esté presente en la raíz de AppDir y en usr/share/applications
+    mkdir -p AppDir/usr/share/applications
+    if [ -f "$ROOT/resources/j-micx.desktop" ]; then
+        cp -f "$ROOT/resources/j-micx.desktop" AppDir/j-micx.desktop
+        cp -f "$ROOT/resources/j-micx.desktop" AppDir/usr/share/applications/j-micx.desktop
+    elif [ -f /usr/share/applications/j-micx.desktop ]; then
+        cp -f /usr/share/applications/j-micx.desktop AppDir/j-micx.desktop
+        cp -f /usr/share/applications/j-micx.desktop AppDir/usr/share/applications/j-micx.desktop
+    else
+        d="$(find AppDir -name 'j-micx.desktop' -type f 2>/dev/null | head -n 1)"
+        [ -n "$d" ] || { echo "FATAL: .desktop no desplegado" >&2; exit 1; }
+        cp -f "$d" AppDir/j-micx.desktop
+        cp -f "$d" AppDir/usr/share/applications/j-micx.desktop
     fi
 
-    # Configurar icono y .DirIcon (preferir PNG para thumbnails según appdir-lint.sh)
-    if [ -n "$p" ]; then
-        if [ "$p" != "AppDir/j-micx.png" ]; then
-            ln -sf "$(realpath --relative-to=AppDir "$p")" AppDir/j-micx.png
+    # Eliminar cualquier otro archivo .desktop en la raíz para cumplir con appdir-lint (debe haber exactamente 1)
+    for f in AppDir/*.desktop; do
+        [ -e "$f" ] || continue
+        if [ "$(basename "$f")" != "j-micx.desktop" ]; then
+            rm -f "$f"
         fi
-        ln -sf "$(realpath --relative-to=AppDir "$p")" AppDir/.DirIcon
-    elif [ -n "$i" ]; then
-        ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/.DirIcon
+    done
+
+    # 2. Configurar iconos en la raíz de AppDir y en share/icons
+    mkdir -p AppDir/usr/share/icons/hicolor/scalable/apps
+    mkdir -p AppDir/usr/share/icons/hicolor/64x64/apps
+    if [ -f "$ROOT/resources/brand/logo.svg" ]; then
+        cp -f "$ROOT/resources/brand/logo.svg" AppDir/j-micx.svg
+        cp -f "$ROOT/resources/brand/logo.svg" AppDir/usr/share/icons/hicolor/scalable/apps/j-micx.svg
     fi
-    if [ -n "$i" ] && [ "$i" != "AppDir/j-micx.svg" ]; then
-        ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/j-micx.svg
+    if [ -f "$ROOT/resources/brand/logo.png" ]; then
+        cp -f "$ROOT/resources/brand/logo.png" AppDir/j-micx.png
+        cp -f "$ROOT/resources/brand/logo.png" AppDir/usr/share/icons/hicolor/64x64/apps/j-micx.png
+        ln -sf j-micx.png AppDir/.DirIcon
+    elif [ -f AppDir/j-micx.svg ]; then
+        ln -sf j-micx.svg AppDir/.DirIcon
     fi
 
-    # Validación preventiva de appdir-lint
-    desktop_count="$(ls -1 AppDir/*.desktop 2>/dev/null | wc -l)"
+    # 3. Validación preventiva para el catálogo (appdir-lint)
+    desktop_count=0
+    for f in AppDir/*.desktop; do
+        [ -e "$f" ] || continue
+        desktop_count=$((desktop_count + 1))
+    done
     if [ "$desktop_count" -ne 1 ]; then
         echo "FATAL: AppDir debe tener exactamente UN archivo .desktop en la raiz (encontrados: $desktop_count)" >&2
-        ls -la AppDir/*.desktop >&2
         exit 1
     fi
 

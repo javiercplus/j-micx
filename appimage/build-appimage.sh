@@ -106,22 +106,11 @@ else
     echo "Warning: No image tool available, icon may not work"
 fi
 
-# Create desktop file
-echo "Creating desktop file..."
-cat > "$APPDIR/usr/share/applications/j-micx.desktop" << 'EOF'
-[Desktop Entry]
-Type=Application
-Name=j-micx
-Comment=Audio streaming manager - Use your phone as a PC microphone
-Exec=j-micx
-Icon=j-micx
-Categories=AudioVideo;Audio;
-Keywords=audio;microphone;streaming;phone;
-Terminal=false
-EOF
-
-# Copy desktop file to AppDir root for linuxdeploy
-cp "$APPDIR/usr/share/applications/j-micx.desktop" "$APPDIR/j-micx.desktop"
+# Copy desktop file
+echo "Copying desktop file..."
+mkdir -p "$APPDIR/usr/share/applications"
+cp "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/usr/share/applications/j-micx.desktop"
+cp "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/j-micx.desktop"
 
 # Create AppRun script
 echo "Creating AppRun script..."

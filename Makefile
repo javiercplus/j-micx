@@ -205,6 +205,14 @@ install: all
 	mkdir -p $(CONFDIR)/resources/brand
 	cp -r resources/font/* $(CONFDIR)/resources/font/ 2>/dev/null || true
 	cp resources/brand/logo.png $(CONFDIR)/resources/brand/ 2>/dev/null || true
+	mkdir -p $(PREFIX)/share/applications
+	cp resources/j-micx.desktop $(PREFIX)/share/applications/ 2>/dev/null || true
+	mkdir -p $(PREFIX)/share/icons/hicolor/scalable/apps
+	cp resources/brand/logo.svg $(PREFIX)/share/icons/hicolor/scalable/apps/j-micx.svg 2>/dev/null || true
+	mkdir -p $(PREFIX)/share/icons/hicolor/64x64/apps
+	cp resources/brand/logo.png $(PREFIX)/share/icons/hicolor/64x64/apps/j-micx.png 2>/dev/null || true
+	mkdir -p $(PREFIX)/share/pixmaps
+	cp resources/brand/logo.png $(PREFIX)/share/pixmaps/j-micx.png 2>/dev/null || true
 	@echo ""
 	@echo "=============================================="
 	@echo "Installation complete."
@@ -225,6 +233,10 @@ uninstall:
 	rm -f $(BINDIR)/audiosacre
 	rm -f $(BINDIR)/j-micx-setup
 	rm -rf $(CONFDIR)
+	rm -f $(PREFIX)/share/applications/j-micx.desktop
+	rm -f $(PREFIX)/share/icons/hicolor/scalable/apps/j-micx.svg
+	rm -f $(PREFIX)/share/icons/hicolor/64x64/apps/j-micx.png
+	rm -f $(PREFIX)/share/pixmaps/j-micx.png
 	@echo ""
 	@echo "=============================================="
 	@echo "Uninstallation complete."

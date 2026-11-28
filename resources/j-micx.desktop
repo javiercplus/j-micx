@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=J-micx
+GenericName=Audio Streaming Manager
+Comment=Audio streaming manager - Use your phone as a PC microphone
+Exec=j-micx
+Icon=j-micx
+Categories=AudioVideo;Audio;
+Keywords=audio;microphone;streaming;phone;
+StartupWMClass=j-micx
+Terminal=false
