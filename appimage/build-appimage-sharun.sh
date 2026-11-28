@@ -21,7 +21,7 @@ ARCH="$(uname -m)"
 ROOT="$PWD"
 OUTPATH="${OUTPATH:-$ROOT/dist}"
 CHANNEL="${CHANNEL:-latest}"
-OUTNAME="${OUTNAME:-j-micx-$ARCH.AppImage}"
+OUTNAME="${OUTNAME:-J-micx-$ARCH.AppImage}"
 REPO="${GITHUB_REPOSITORY:-javiercplus/j-micx}"
 UPINFO="${UPINFO:-gh-releases-zsync|${REPO%/*}|${REPO#*/}|$CHANNEL|$OUTNAME.zsync}"
 SHARUN_URL="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
@@ -47,18 +47,25 @@ chmod +x ./get-debloated-pkgs.sh
 ./get-debloated-pkgs.sh --add-common --add-mesa --prefer-nano
 
 echo "=== 3/7 Zig y Java 21 (Eclipse Temurin) ==="
+TOOL_DIR="/opt"
+if [ ! -w "$TOOL_DIR" ]; then
+    TOOL_DIR="$ROOT/.toolchain"
+fi
+mkdir -p "$TOOL_DIR"
+
 if ! command -v zig >/dev/null 2>&1; then
     ZIG_DIR="zig-$ARCH-linux-$ZIG_VER"
     ZIG_TAR="$ZIG_DIR.tar.xz"
-    if [ ! -x "$ROOT/$ZIG_DIR/zig" ]; then
+    if [ ! -x "$TOOL_DIR/$ZIG_DIR/zig" ]; then
         wget --retry-connrefused --tries=10 -q "https://ziglang.org/download/$ZIG_VER/$ZIG_TAR"
-        tar -xf "$ZIG_TAR"
+        tar -xf "$ZIG_TAR" -C "$TOOL_DIR"
+        rm -f "$ZIG_TAR"
     fi
-    export PATH="$ROOT/$ZIG_DIR:$PATH"
+    export PATH="$TOOL_DIR/$ZIG_DIR:$PATH"
 fi
 zig version
 
-JDK_DIR="$ROOT/build/jdk21"
+JDK_DIR="$TOOL_DIR/jdk21"
 if [ ! -x "$JDK_DIR/bin/javac" ]; then
     mkdir -p "$JDK_DIR"
     echo "Descargando OpenJDK 21 (Eclipse Temurin)..."
@@ -74,19 +81,7 @@ javac -version
 
 echo "=== 4/7 Compilar Audiosacre + Java Server + j-micx ==="
 make clean
-make -j1 JAVAC="$JAVA_HOME/bin/javac" KEYTOOL="$JAVA_HOME/bin/keytool" java_server
 make -j"$(nproc)" JAVAC="$JAVA_HOME/bin/javac" KEYTOOL="$JAVA_HOME/bin/keytool"
-
-# 2. Servidor Java + Keystore JKS (compilado con el mismo Java 21 del AppImage)
-javac -cp java java/HttpsWsServer.java java/MicDevices.java java/HostServer.java java/HostServerPC.java
-if [ ! -f config/keystore.jks ]; then
-    openssl pkcs12 -export -legacy -in config/cert.pem -inkey config/key.pem -out config/keystore.p12 -name jmic -password pass:password
-    keytool -importkeystore -deststorepass password -destkeypass password -destkeystore config/keystore.jks -srckeystore config/keystore.p12 -srcstoretype PKCS12 -srcstorepass password -alias jmic -noprompt
-fi
-
-# 3. GUI j-micx (C++ / ImGui)
-make clean
-make -j"$(nproc)"
 
 echo "=== 5/7 Instalar todo en /usr (Requisito de quick-sharun) ==="
 $SUDO install -Dm755 bin/j-micx /usr/bin/j-micx
@@ -107,12 +102,12 @@ $SUDO cp resources/brand/* /usr/share/j-micx/resources/brand/ 2>/dev/null || tru
 $SUDO install -Dm644 resources/brand/logo.svg /usr/share/icons/hicolor/scalable/apps/j-micx.svg
 $SUDO install -Dm644 resources/brand/logo.png /usr/share/icons/hicolor/64x64/apps/j-micx.png
 
-# Desktop file estandar para el catalogo
+# Desktop file estandar para el catalogo (Name con mayuscula para aplicaciones GUI)
 $SUDO tee /usr/share/applications/j-micx.desktop > /dev/null <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=j-micx
-GenericName=Microphone Streaming
+Name=J-micx
+GenericName=Audio Streaming Manager
 Comment=Audio streaming manager - Use your phone as a PC microphone
 Exec=j-micx
 Icon=j-micx
@@ -205,10 +200,12 @@ if [ "$PACKAGER" = "squashfs" ]; then
     if [ "$d" != "AppDir/j-micx.desktop" ]; then
         ln -sf "$(realpath --relative-to=AppDir "$d")" AppDir/j-micx.desktop
     fi
+    ln -sf j-micx.desktop AppDir/J-micx.desktop
     if [ -n "$i" ]; then
         if [ "$i" != "AppDir/j-micx.svg" ]; then
             ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/j-micx.svg
         fi
+        ln -sf j-micx.svg AppDir/J-micx.svg
         ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/.DirIcon
     fi
 
