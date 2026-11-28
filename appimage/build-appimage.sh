@@ -189,17 +189,22 @@ if [ ! -f "$LINUXDEPLOY" ]; then
     chmod +x "$LINUXDEPLOY"
 fi
 
-# Run linuxdeploy
+# Run linuxdeploy (skip --output appimage if JRE will be bundled and packed by appimagetool)
 echo ""
 echo "Running linuxdeploy..."
 cd "$APPIMAGE_DIR"
 
-"$LINUXDEPLOY" \
-    --appdir "$APPDIR" \
-    --executable "$APPDIR/usr/bin/j-micx" \
-    --desktop-file="$PROJECT_DIR/resources/j-micx.desktop" \
-    --icon-file="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png" \
-    --output appimage
+LINUXDEPLOY_ARGS=(
+    --appdir "$APPDIR"
+    --executable "$APPDIR/usr/bin/j-micx"
+    --desktop-file="$PROJECT_DIR/resources/j-micx.desktop"
+    --icon-file="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png"
+)
+if [ "$JRE_AVAILABLE" != true ]; then
+    LINUXDEPLOY_ARGS+=(--output appimage)
+fi
+
+"$LINUXDEPLOY" "${LINUXDEPLOY_ARGS[@]}"
 
 # Copy JRE to AppDir if available
 if [ "$JRE_AVAILABLE" = true ]; then
@@ -251,30 +256,30 @@ APPIMAGETOOL="$APPIMAGE_DIR/appimagetool-x86_64.AppImage"
 if [ "$JRE_AVAILABLE" = true ]; then
     if [ ! -f "$APPIMAGETOOL" ]; then
         echo "Downloading appimagetool..."
-        curl -L "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
-             -o "$APPIMAGETOOL" 2>/dev/null || \
-        curl -L "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+        curl -fL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
+             -o "$APPIMAGETOOL" || \
+        curl -fL "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
              -o "$APPIMAGETOOL"
         chmod +x "$APPIMAGETOOL"
     fi
 
     echo ""
     echo "Recreating AppImage with JRE..."
-    rm -f "$APPIMAGE_DIR"/*.AppImage
+    # Remove only previous j-micx outputs, never the tools (linuxdeploy/appimagetool)
+    rm -f "$APPIMAGE_DIR"/J-micx*.AppImage "$APPIMAGE_DIR"/j-micx*.AppImage
 
     ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$APPIMAGE_DIR/J-micx-x86_64.AppImage"
 fi
 
-# Move/copy AppImage to project root
-CREATED_APPIMAGE="$(ls -1 "$APPIMAGE_DIR"/*.AppImage 2>/dev/null | head -n 1)"
+# Move/copy single AppImage to project root (ignore tool AppImages in the same dir)
+CREATED_APPIMAGE="$(ls -1 "$APPIMAGE_DIR"/J-micx*.AppImage "$APPIMAGE_DIR"/j-micx*.AppImage 2>/dev/null | head -n 1)"
 if [ -n "$CREATED_APPIMAGE" ] && [ -f "$CREATED_APPIMAGE" ]; then
+    rm -f "$PROJECT_DIR/J-micx-x86_64.AppImage"
     cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/j-micx.AppImage"
-    cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/J-micx-x86_64.AppImage"
-    chmod +x "$PROJECT_DIR/j-micx.AppImage" "$PROJECT_DIR/J-micx-x86_64.AppImage"
+    chmod +x "$PROJECT_DIR/j-micx.AppImage"
     echo ""
     echo "=============================================="
     echo "AppImage created successfully!"
-    echo "Location: $PROJECT_DIR/J-micx-x86_64.AppImage"
     echo "Location: $PROJECT_DIR/j-micx.AppImage"
     echo "Size: $(du -h "$PROJECT_DIR/j-micx.AppImage" | cut -f1)"
     echo "=============================================="

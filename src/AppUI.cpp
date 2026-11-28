@@ -55,10 +55,9 @@ void renderHeader(AppUIContext& ctx) {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 4));
 
     // Calculate width of right-hand controls
-    float themeLabelW = ImGui::CalcTextSize("Theme:").x;
-    float lightBtnW = ImGui::CalcTextSize("Light").x + 16.0f;
-    float darkBtnW = ImGui::CalcTextSize("Dark").x + 16.0f;
-    float themeGroupW = themeLabelW + ImGui::GetStyle().ItemSpacing.x + lightBtnW + ImGui::GetStyle().ItemSpacing.x + darkBtnW;
+    bool isDark = (ctx.currentTheme == AppTheme::Dark);
+    const char* themeBtnLabel = isDark ? "Light Mode" : "Dark Mode";
+    float themeGroupW = ImGui::CalcTextSize("Light Mode").x + 16.0f;
 
     float checkboxW = 0.0f;
     float toTrayBtnW = 0.0f;
@@ -80,58 +79,15 @@ void renderHeader(AppUIContext& ctx) {
         ImGui::SameLine();
     }
 
-    // Theme Switch [ Light | Dark ]
-    ImGui::AlignTextToFramePadding();
-    ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
-    ImGui::Text("Theme:");
-    ImGui::PopStyleColor();
-    ImGui::SameLine();
-
-    bool isDark = (ctx.currentTheme == AppTheme::Dark);
-
-    // Light button
-    if (!isDark) {
-        ImGui::PushStyleColor(ImGuiCol_Button, COL_PURPLE);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_PURPLE_HOVER);
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-    } else {
-        ImGui::PushStyleColor(ImGuiCol_Button, COL_SURFACE1);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_SURFACE2);
-        ImGui::PushStyleColor(ImGuiCol_Text, COL_TEXT);
-    }
-    if (ImGui::Button("Light", ImVec2(lightBtnW, 0))) {
-        if (isDark) {
-            ctx.currentTheme = AppTheme::Light;
-            if (ctx.onThemeChange) ctx.onThemeChange(AppTheme::Light);
-        }
+    // Single theme toggle button. The actual style swap is deferred to the
+    // start of the next frame (see main.cpp) so PopStyleColor() here does not
+    // restore old-theme colors into the new style.
+    if (ImGui::Button(themeBtnLabel, ImVec2(themeGroupW, 0))) {
+        if (ctx.onThemeChange) ctx.onThemeChange(isDark ? AppTheme::Light : AppTheme::Dark);
     }
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Switch to Light theme (Default)");
+        ImGui::SetTooltip(isDark ? "Switch to Light theme" : "Switch to Dark theme");
     }
-    ImGui::PopStyleColor(3);
-
-    ImGui::SameLine();
-
-    // Dark button
-    if (isDark) {
-        ImGui::PushStyleColor(ImGuiCol_Button, COL_PURPLE);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_PURPLE_HOVER);
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-    } else {
-        ImGui::PushStyleColor(ImGuiCol_Button, COL_SURFACE1);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_SURFACE2);
-        ImGui::PushStyleColor(ImGuiCol_Text, COL_TEXT);
-    }
-    if (ImGui::Button("Dark", ImVec2(darkBtnW, 0))) {
-        if (!isDark) {
-            ctx.currentTheme = AppTheme::Dark;
-            if (ctx.onThemeChange) ctx.onThemeChange(AppTheme::Dark);
-        }
-    }
-    if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Switch to Dark theme");
-    }
-    ImGui::PopStyleColor(3);
 
     if (ctx.trayManager.isAvailable()) {
         ImGui::SameLine();

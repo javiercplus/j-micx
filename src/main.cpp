@@ -98,13 +98,18 @@ static bool tryCreateGlWindow(GlWindowContext& out, int profileMask, int major, 
 }
 
 static std::string resolveBaseDir() {
+    // Pick the first candidate that actually contains the bundled resources.
+    // (A plain substring check like "/bin" matched the local ./bin build and
+    // pointed to a non-existent share/j-micx, so the Roboto font never loaded.)
+    auto hasResources = [](const std::string& base) {
+        return access((base + "/resources/font/roboto.ttf").c_str(), F_OK) == 0;
+    };
+
+    std::vector<std::string> candidates;
     const char* envAppDir = getenv("APPDIR");
     if (envAppDir && *envAppDir) {
-        // AppDir root has share/j-micx (or usr/share/j-micx)
-        std::string candidate = std::string(envAppDir) + "/share/j-micx";
-        if (access(candidate.c_str(), F_OK) == 0) return candidate;
-        candidate = std::string(envAppDir) + "/usr/share/j-micx";
-        if (access(candidate.c_str(), F_OK) == 0) return candidate;
+        candidates.push_back(std::string(envAppDir) + "/share/j-micx");
+        candidates.push_back(std::string(envAppDir) + "/usr/share/j-micx");
     }
 
     char exePath[PATH_MAX];
@@ -112,17 +117,16 @@ static std::string resolveBaseDir() {
     if (len != -1) {
         exePath[len] = '\0';
         std::string dir(dirname(exePath));
-        bool isAppImage = (dir.find("/usr/bin") != std::string::npos ||
-                           dir.find("/AppDir") != std::string::npos ||
-                           dir.find("/bin") != std::string::npos);
-        if (isAppImage) {
-            std::string candidate = dir + "/../share/j-micx";
-            if (access(candidate.c_str(), F_OK) == 0) return candidate;
-        }
-        return isAppImage ? (dir + "/../share/j-micx") : (dir + "/..");
+        candidates.push_back(dir + "/..");                 // local build: bin/../resources
+        candidates.push_back(dir + "/../share/j-micx");    // AppImage / make install
+        candidates.push_back(dir);
     }
-    printf("[WARN] Could not resolve executable path via /proc/self/exe, using relative path\n");
-    return ".";
+
+    for (const auto& c : candidates) {
+        if (hasResources(c)) return c;
+    }
+    printf("[WARN] Could not locate resources directory, using relative path\n");
+    return candidates.empty() ? "." : candidates.front();
 }
 
 int main(int, char**) {
@@ -260,11 +264,13 @@ int main(int, char**) {
 
     ImVec4 clearColor = COL_BASE;
 
+    // Theme changes are requested mid-frame by the UI but applied before the
+    // next NewFrame(), so the style color stack is empty when the style is reset.
+    bool themeChangePending = false;
+    AppTheme pendingTheme = currentTheme;
     uiCtx.onThemeChange = [&](AppTheme newTheme) {
-        uiCtx.currentTheme = newTheme;
-        SetAppTheme(newTheme);
-        clearColor = COL_BASE;
-        SaveAppSettings(newTheme, uiCtx.minimizeToTray);
+        pendingTheme = newTheme;
+        themeChangePending = true;
     };
     bool done = false;
 
@@ -343,6 +349,14 @@ int main(int, char**) {
         // Skip OpenGL rendering while minimized to system tray
         if (windowHidden) {
             continue;
+        }
+
+        if (themeChangePending) {
+            themeChangePending = false;
+            uiCtx.currentTheme = pendingTheme;
+            SetAppTheme(pendingTheme);
+            clearColor = COL_BASE;
+            SaveAppSettings(pendingTheme, uiCtx.minimizeToTray);
         }
 
         ImGui_ImplOpenGL3_NewFrame();
