@@ -25,10 +25,6 @@ jobs:
       image: ghcr.io/pkgforge-dev/archlinux:latest
       options: --privileged
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
           
       - name: Install Git
         run: pacman -Sy --noconfirm git
