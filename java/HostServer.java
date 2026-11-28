@@ -200,21 +200,9 @@ public class HostServer {
                 @Override
                 public void onOpen(HttpsWsServer.WsConnection conn) {
                     int rate = HttpsWsServer.parseQueryRate(conn.getResource(), 44100);
-                    System.out.println("Client connected (WebSocket, " + rate + " Hz).");
+                    System.out.println("Client connected (WebSocket, " + rate + " Hz -> " + MicDevices.MIC_SINK + ").");
                     try {
-                        String[] cmd = {
-                            "ffmpeg",
-                            "-hide_banner",
-                            "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
-                            "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
-                            "-ar", String.valueOf(rate), // Match the phone's native sample rate
-                            "-ac", "1",              // Mono (1 channel)
-                            "-i", "-",               // Read from stdin (standard input)
-                            "-f", "pulse",           // Force output to PulseAudio/PipeWire
-                            "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
-                            "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
-                        };
-                        Process proc = new ProcessBuilder(cmd).start();
+                        Process proc = MicDevices.startMicPlayback(rate);
                         processes.put(conn, proc);
                         outputs.put(conn, proc.getOutputStream());
                     } catch (IOException e) {

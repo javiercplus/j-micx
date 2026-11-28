@@ -261,8 +261,11 @@ int main(int, char**) {
                 case TrayAction::ToggleDriver: deviceManager.toggleDevice(); break;
                 case TrayAction::ToggleServer:
                     if (serverManager.isRunning()) serverManager.stop();
-                    else if (uiCtx.shareSound) serverManager.startWithPCAudio();
-                    else serverManager.start();
+                    else {
+                        serverManager.setSinkName(deviceManager.getSinkName());
+                        if (uiCtx.shareSound) serverManager.startWithPCAudio();
+                        else serverManager.start();
+                    }
                     break;
                 case TrayAction::ToggleAdb:
                     if (adbManager.isRunning()) adbManager.stop();

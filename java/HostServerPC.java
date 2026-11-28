@@ -357,7 +357,7 @@ public class HostServerPC {
                     try {
                         String[] cmd = {
                             "parec",
-                            "--device=plug-j-sink.monitor",
+                            "--device=" + MicDevices.MIC_SINK + ".monitor",
                             "--raw", "--format=s16le", "--rate=48000", "--channels=1",
                             "--latency=20000"
                         };
@@ -413,20 +413,7 @@ public class HostServerPC {
                 private void startPhoneMic(int rate) {
                     cleanupMic();
                     try {
-                        String[] cmd = {
-                            "ffmpeg",
-                            "-hide_banner",
-                            "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
-                            "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
-                            "-ar", String.valueOf(rate), // Match the phone's native sample rate
-                            "-ac", "1",              // Mono (1 channel)
-                            "-i", "-",               // Read from stdin (standard input)
-                            "-f", "pulse",           // Force output to PulseAudio/PipeWire
-                            "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
-                            "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
-                        };
-                        ProcessBuilder pb = new ProcessBuilder(cmd);
-                        Process process = pb.start();
+                        Process process = MicDevices.startMicPlayback(rate);
                         paplayProcessRef.set(process);
                         paplayOutputRef.set(process.getOutputStream());
 

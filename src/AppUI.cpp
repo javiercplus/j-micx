@@ -187,6 +187,7 @@ void renderHostServerTab(AppUIContext& ctx) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
         if (ctx.fontBold) ImGui::PushFont(ctx.fontBold);
         if (ImGui::Button("START SERVER", ImVec2(-1, 50))) {
+            ctx.serverManager.setSinkName(ctx.deviceManager.getSinkName());
             if (ctx.shareSound) {
                 ctx.serverManager.startWithPCAudio();
             } else {

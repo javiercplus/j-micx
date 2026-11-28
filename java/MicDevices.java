@@ -19,8 +19,13 @@ import java.util.*;
  */
 public class MicDevices {
 
-    public static final String MIC_SINK = "plug-j-sink";
+    public static final String MIC_SINK = resolveSinkName();
     public static final String PHONE_MIC_SINK = "plug-j-mic";
+
+    private static String resolveSinkName() {
+        String prop = System.getProperty("sinkName");
+        return (prop != null && !prop.trim().isEmpty()) ? prop.trim() : "plug-j-sink";
+    }
 
     // Legacy feed sink from an older build (plug-j-mic used to be fed from its
     // monitor). It is no longer created; it is only removed so no extra device
@@ -39,7 +44,10 @@ public class MicDevices {
             String id = pactl("load-module", "module-null-sink",
                     "sink_name=" + MIC_SINK,
                     "sink_properties=device.description=" + MIC_SINK);
-            if (id != null) loadedModules.add(id);
+            if (id != null) {
+                loadedModules.add(id);
+                waitForSink(MIC_SINK, 500);
+            }
         }
         // Migration: a plug-j-mic left over from an older build may still be wired
         // to plug-j-mic-buffer.monitor. Recreate it so it follows plug-j-sink.monitor.
@@ -52,6 +60,46 @@ public class MicDevices {
                     "source_name=" + PHONE_MIC_SINK,
                     "source_properties=device.description=" + PHONE_MIC_SINK);
             if (id != null) loadedModules.add(id);
+        }
+    }
+
+    /**
+     * Spawn ffmpeg playing raw mono s16le PCM from stdin directly into MIC_SINK.
+     * Uses both ffmpeg's pulse muxer -device option and PULSE_SINK env var so
+     * audio always routes to the virtual sink rather than speakers/headphones.
+     */
+    public static Process startMicPlayback(int sampleRate) throws IOException {
+        ensure();
+        String[] cmd = {
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel", "error",
+            "-f", "s16le",
+            "-ar", String.valueOf(sampleRate),
+            "-ac", "1",
+            "-i", "-",
+            "-f", "pulse",
+            "-name", "j-micx",
+            "-stream_name", "j-micx-phone-mic",
+            "-device", MIC_SINK,
+            "j-micx-phone-mic"
+        };
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.environment().put("PULSE_SINK", MIC_SINK);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        return pb.start();
+    }
+
+    private static void waitForSink(String name, long timeoutMs) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            if (sinkExists(name)) return;
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
