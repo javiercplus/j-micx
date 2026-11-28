@@ -26,7 +26,7 @@ REPO="${GITHUB_REPOSITORY:-javiercplus/j-micx}"
 UPINFO="${UPINFO:-gh-releases-zsync|${REPO%/*}|${REPO#*/}|$CHANNEL|$OUTNAME.zsync}"
 SHARUN_URL="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
 DEBLOAT_URL="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/get-debloated-pkgs.sh"
-ZIG_VER="${ZIG_VER:-0.13.0}"
+ZIG_VER="${ZIG_VER:-0.17.1}"
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
@@ -49,12 +49,13 @@ chmod +x ./get-debloated-pkgs.sh
 
 echo "=== 3/7 Zig para Audiosacre ==="
 if ! command -v zig >/dev/null 2>&1; then
-    ZIG_TAR="zig-linux-$ARCH-$ZIG_VER.tar.xz"
-    if [ ! -x "$ROOT/zig-linux-$ARCH-$ZIG_VER/zig" ]; then
+    ZIG_DIR="zig-$ARCH-linux-$ZIG_VER"
+    ZIG_TAR="$ZIG_DIR.tar.xz"
+    if [ ! -x "$ROOT/$ZIG_DIR/zig" ]; then
         wget --retry-connrefused --tries=10 -q "https://ziglang.org/download/$ZIG_VER/$ZIG_TAR"
         tar -xf "$ZIG_TAR"
     fi
-    export PATH="$ROOT/zig-linux-$ARCH-$ZIG_VER:$PATH"
+    export PATH="$ROOT/$ZIG_DIR:$PATH"
 fi
 zig version
 
