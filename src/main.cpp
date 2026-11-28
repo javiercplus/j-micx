@@ -217,7 +217,10 @@ int main(int, char**) {
         printf("[INFO] Logo texture loaded\n");
     }
 
-    SetupMaterialDarkStyle();
+    AppTheme currentTheme = AppTheme::Light;
+    bool minimizeToTray = true;
+    LoadAppSettings(currentTheme, minimizeToTray);
+    SetAppTheme(currentTheme);
 
     DeviceManager deviceManager;
     ServerManager serverManager;
@@ -252,8 +255,17 @@ int main(int, char**) {
     AppUIContext uiCtx{ deviceManager, serverManager, adbManager, trayManager };
     uiCtx.fontBold = fontBold;
     uiCtx.onHideToTray = hideToTray;
+    uiCtx.currentTheme = currentTheme;
+    uiCtx.minimizeToTray = minimizeToTray;
 
     ImVec4 clearColor = COL_BASE;
+
+    uiCtx.onThemeChange = [&](AppTheme newTheme) {
+        uiCtx.currentTheme = newTheme;
+        SetAppTheme(newTheme);
+        clearColor = COL_BASE;
+        SaveAppSettings(newTheme, uiCtx.minimizeToTray);
+    };
     bool done = false;
 
     while (!done && !g_quitRequested) {
@@ -359,6 +371,7 @@ int main(int, char**) {
 
     trayManager.shutdown();
     restoreDefaultSinkIfSaved(uiCtx);
+    SaveAppSettings(uiCtx.currentTheme, uiCtx.minimizeToTray);
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();

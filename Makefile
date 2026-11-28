@@ -262,18 +262,19 @@ setup:
 
 # AppImage
 appimage:
+	@echo "Building AppImage..."
+	chmod +x appimage/build-appimage.sh
+	./appimage/build-appimage.sh
+	@echo ""
+	@echo "AppImage build complete!"
+	@echo "Run with: ./j-micx.AppImage"
+
+appimage-sharun:
 	@echo "Building AppImage (quick-sharun AnyLinux)..."
 	chmod +x appimage/build-appimage-sharun.sh
 	./appimage/build-appimage-sharun.sh
 	@echo ""
 	@echo "AppImage build complete!"
-
-appimage-legacy:
-	@echo "Building AppImage (linuxdeploy legacy)..."
-	chmod +x appimage/build-appimage.sh
-	./appimage/build-appimage.sh
-	@echo ""
-	@echo "Legacy AppImage build complete!"
 
 # Help
 help:

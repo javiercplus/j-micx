@@ -2,6 +2,7 @@
 #define APP_UI_H
 
 #include "imgui.h"
+#include "AppStyle.h"
 #include "DeviceManager.h"
 #include "ServerManager.h"
 #include "AdbManager.h"
@@ -21,6 +22,9 @@ struct AppUIContext {
     std::string savedDefaultSink;
     bool defaultSinkSaved = false;
     bool minimizeToTray = true;
+
+    AppTheme currentTheme = AppTheme::Light;
+    std::function<void(AppTheme)> onThemeChange;
 
     std::function<void()> onHideToTray;
 };

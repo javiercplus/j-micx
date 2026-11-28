@@ -52,30 +52,104 @@ void renderHeader(AppUIContext& ctx) {
     ImGui::Text("J-micx Manager");
     ImGui::PopStyleColor();
 
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 4));
+
+    // Calculate width of right-hand controls
+    float themeLabelW = ImGui::CalcTextSize("Theme:").x;
+    float lightBtnW = ImGui::CalcTextSize("Light").x + 16.0f;
+    float darkBtnW = ImGui::CalcTextSize("Dark").x + 16.0f;
+    float themeGroupW = themeLabelW + ImGui::GetStyle().ItemSpacing.x + lightBtnW + ImGui::GetStyle().ItemSpacing.x + darkBtnW;
+
+    float checkboxW = 0.0f;
+    float toTrayBtnW = 0.0f;
     if (ctx.trayManager.isAvailable()) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 4));
-        float checkboxW = ImGui::CalcTextSize("Minimize to tray").x +
-                          ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x;
-        float btnW = ImGui::CalcTextSize("To Tray").x + 16.0f;
-        float rightControlsW = checkboxW + ImGui::GetStyle().ItemSpacing.x + btnW;
-        float rightX = ImGui::GetWindowContentRegionMax().x - rightControlsW;
-        if (rightX > ImGui::GetCursorPosX()) {
-            ImGui::SameLine(rightX);
-        } else {
-            ImGui::SameLine();
-        }
-        ImGui::Checkbox("Minimize to tray", &ctx.minimizeToTray);
+        checkboxW = ImGui::CalcTextSize("Minimize to tray").x +
+                    ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x;
+        toTrayBtnW = ImGui::CalcTextSize("To Tray").x + 16.0f;
+    }
+
+    float totalRightW = themeGroupW;
+    if (ctx.trayManager.isAvailable()) {
+        totalRightW += ImGui::GetStyle().ItemSpacing.x + checkboxW + ImGui::GetStyle().ItemSpacing.x + toTrayBtnW;
+    }
+
+    float rightX = ImGui::GetWindowContentRegionMax().x - totalRightW;
+    if (rightX > ImGui::GetCursorPosX()) {
+        ImGui::SameLine(rightX);
+    } else {
         ImGui::SameLine();
-        if (ImGui::Button("To Tray", ImVec2(btnW, 0)) && ctx.onHideToTray) {
+    }
+
+    // Theme Switch [ Light | Dark ]
+    ImGui::AlignTextToFramePadding();
+    ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
+    ImGui::Text("Theme:");
+    ImGui::PopStyleColor();
+    ImGui::SameLine();
+
+    bool isDark = (ctx.currentTheme == AppTheme::Dark);
+
+    // Light button
+    if (!isDark) {
+        ImGui::PushStyleColor(ImGuiCol_Button, COL_PURPLE);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_PURPLE_HOVER);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_Button, COL_SURFACE1);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_SURFACE2);
+        ImGui::PushStyleColor(ImGuiCol_Text, COL_TEXT);
+    }
+    if (ImGui::Button("Light", ImVec2(lightBtnW, 0))) {
+        if (isDark) {
+            ctx.currentTheme = AppTheme::Light;
+            if (ctx.onThemeChange) ctx.onThemeChange(AppTheme::Light);
+        }
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Switch to Light theme (Default)");
+    }
+    ImGui::PopStyleColor(3);
+
+    ImGui::SameLine();
+
+    // Dark button
+    if (isDark) {
+        ImGui::PushStyleColor(ImGuiCol_Button, COL_PURPLE);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_PURPLE_HOVER);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_Button, COL_SURFACE1);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_SURFACE2);
+        ImGui::PushStyleColor(ImGuiCol_Text, COL_TEXT);
+    }
+    if (ImGui::Button("Dark", ImVec2(darkBtnW, 0))) {
+        if (!isDark) {
+            ctx.currentTheme = AppTheme::Dark;
+            if (ctx.onThemeChange) ctx.onThemeChange(AppTheme::Dark);
+        }
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Switch to Dark theme");
+    }
+    ImGui::PopStyleColor(3);
+
+    if (ctx.trayManager.isAvailable()) {
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Minimize to tray", &ctx.minimizeToTray)) {
+            SaveAppSettings(ctx.currentTheme, ctx.minimizeToTray);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("To Tray", ImVec2(toTrayBtnW, 0)) && ctx.onHideToTray) {
             ctx.onHideToTray();
         }
-        ImGui::PopStyleVar();
     } else {
         ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Text, COL_SUBTEXT);
         ImGui::Text(" |  High Quality Audio Streaming");
         ImGui::PopStyleColor();
     }
+    ImGui::PopStyleVar();
+
     ImGui::Separator();
     ImGui::Spacing();
 }

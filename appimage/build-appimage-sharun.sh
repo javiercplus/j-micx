@@ -30,16 +30,24 @@ ZIG_VER="${ZIG_VER:-0.17.1}"
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
-else
+elif command -v sudo >/dev/null 2>&1; then
     SUDO="sudo"
+elif command -v doas >/dev/null 2>&1; then
+    SUDO="doas"
+else
+    SUDO=""
 fi
 
-echo "=== 1/7 Dependencias del sistema (Arch Linux) ==="
-$SUDO pacman -Syu --noconfirm \
-    base-devel git curl wget cmake clang ninja patchelf zsync ccache \
-    xorg-server-xvfb dbus libglvnd mesa openssl \
-    sdl2 sdl2_image qrencode \
-    pipewire alsa-lib libpulse jack2
+if command -v pacman >/dev/null 2>&1; then
+    echo "=== 1/7 Dependencias del sistema (Arch Linux) ==="
+    $SUDO pacman -Syu --noconfirm \
+        base-devel git curl wget cmake clang ninja patchelf zsync ccache \
+        xorg-server-xvfb dbus libglvnd mesa openssl \
+        sdl2 sdl2_image qrencode \
+        pipewire alsa-lib libpulse jack2
+else
+    echo "=== 1/7 Dependencias del sistema (Omitido: no es Arch Linux / pacman no disponible) ==="
+fi
 
 echo "=== 2/7 Paquetes debloated (Mesa sin LLVM masivo, etc.) ==="
 wget --retry-connrefused --tries=30 "$DEBLOAT_URL" -O ./get-debloated-pkgs.sh

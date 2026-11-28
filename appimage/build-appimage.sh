@@ -89,7 +89,11 @@ cp "$PROJECT_DIR/config/keystore.jks" "$APPDIR/usr/share/j-micx/config/" 2>/dev/
 cp -r "$PROJECT_DIR/bin/resources/font/"* "$APPDIR/usr/share/j-micx/resources/font/" 2>/dev/null || true
 cp "$PROJECT_DIR/resources/brand/logo.png" "$APPDIR/usr/share/j-micx/resources/brand/" 2>/dev/null || true
 
-# Resize logo to 64x64 for icon (required by linuxdeploy)
+# Setup icons (Scalable SVG, 64x64 PNG, and AppDir root icons)
+echo "Setting up icons..."
+mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
+mkdir -p "$APPDIR/usr/share/icons/hicolor/64x64/apps"
+
 ICON_SRC="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png"
 if command -v convert &> /dev/null; then
     convert "$PROJECT_DIR/resources/brand/logo.png" -resize 64x64\! "$ICON_SRC"
@@ -100,17 +104,27 @@ from PIL import Image
 img = Image.open('$PROJECT_DIR/resources/brand/logo.png')
 img = img.resize((64, 64), Image.Resampling.LANCZOS)
 img.save('$ICON_SRC', 'PNG')
-" 2>/dev/null && echo "Icon resized with Pillow to 64x64" || echo "Warning: Pillow not available"
+" 2>/dev/null && echo "Icon resized with Pillow to 64x64" || cp -f "$PROJECT_DIR/resources/brand/logo.png" "$ICON_SRC"
 else
-    cp "$PROJECT_DIR/resources/brand/logo.png" "$ICON_SRC" 2>/dev/null || true
-    echo "Warning: No image tool available, icon may not work"
+    cp -f "$PROJECT_DIR/resources/brand/logo.png" "$ICON_SRC"
+    echo "Warning: No image tool available, copied standard PNG icon"
 fi
+
+# Scalable SVG icon
+if [ -f "$PROJECT_DIR/resources/brand/logo.svg" ]; then
+    cp -f "$PROJECT_DIR/resources/brand/logo.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/j-micx.svg"
+    cp -f "$PROJECT_DIR/resources/brand/logo.svg" "$APPDIR/j-micx.svg"
+fi
+
+# Root PNG icon and .DirIcon symlink (required by AppImage standard)
+cp -f "$PROJECT_DIR/resources/brand/logo.png" "$APPDIR/j-micx.png"
+ln -sf j-micx.png "$APPDIR/.DirIcon"
 
 # Copy desktop file
 echo "Copying desktop file..."
 mkdir -p "$APPDIR/usr/share/applications"
-cp "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/usr/share/applications/j-micx.desktop"
-cp "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/j-micx.desktop"
+cp -f "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/usr/share/applications/j-micx.desktop"
+cp -f "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/j-micx.desktop"
 
 # Create AppRun script
 echo "Creating AppRun script..."
@@ -183,45 +197,84 @@ cd "$APPIMAGE_DIR"
 "$LINUXDEPLOY" \
     --appdir "$APPDIR" \
     --executable "$APPDIR/usr/bin/j-micx" \
-    --desktop-file="$APPDIR/j-micx.desktop" \
+    --desktop-file="$PROJECT_DIR/resources/j-micx.desktop" \
     --icon-file="$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png" \
     --output appimage
 
-# Copy JRE AFTER linuxdeploy creates the AppImage, then manually recreate with appimagetool
-if [ "$JRE_AVAILABLE" = true ] && [ -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage" ]; then
+# Copy JRE to AppDir if available
+if [ "$JRE_AVAILABLE" = true ]; then
     echo ""
     echo "Copying JRE to AppDir..."
     mkdir -p "$APPDIR/usr/lib/jvm"
     cp -r "$JRE_DIR" "$APPDIR/usr/lib/jvm/jre"
+    rm -rf "$APPDIR/usr/lib/jvm/jre/legal" "$APPDIR/usr/lib/jvm/jre/man"
     echo "JRE copied to AppDir/usr/lib/jvm/jre"
+fi
 
-    # Download appimagetool if not present
-    APPIMAGETOOL="$APPIMAGE_DIR/appimagetool-x86_64.AppImage"
+# Ensure .desktop file and icons are clean and compliant with AppImage standards
+echo "Verifying desktop file and icon consistency..."
+mkdir -p "$APPDIR/usr/share/applications"
+cp -f "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/usr/share/applications/j-micx.desktop"
+cp -f "$PROJECT_DIR/resources/j-micx.desktop" "$APPDIR/j-micx.desktop"
+
+# Remove any duplicate/conflicting .desktop in AppDir root (must be strictly 1 for appdir-lint)
+for f in "$APPDIR"/*.desktop; do
+    [ -e "$f" ] || continue
+    if [ "$(basename "$f")" != "j-micx.desktop" ]; then
+        echo "Removing conflicting desktop file: $f"
+        rm -f "$f"
+    fi
+done
+
+# Ensure icons and .DirIcon in AppDir root
+if [ -f "$PROJECT_DIR/resources/brand/logo.svg" ]; then
+    cp -f "$PROJECT_DIR/resources/brand/logo.svg" "$APPDIR/j-micx.svg"
+    cp -f "$PROJECT_DIR/resources/brand/logo.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/j-micx.svg"
+fi
+cp -f "$PROJECT_DIR/resources/brand/logo.png" "$APPDIR/j-micx.png"
+cp -f "$PROJECT_DIR/resources/brand/logo.png" "$APPDIR/usr/share/icons/hicolor/64x64/apps/j-micx.png"
+ln -sf j-micx.png "$APPDIR/.DirIcon"
+
+# AppDir validation: exactly ONE .desktop file in root
+desktop_count=0
+for f in "$APPDIR"/*.desktop; do
+    [ -e "$f" ] || continue
+    desktop_count=$((desktop_count + 1))
+done
+if [ "$desktop_count" -ne 1 ]; then
+    echo "FATAL: AppDir debe tener exactamente UN archivo .desktop en la raiz (encontrados: $desktop_count)" >&2
+    exit 1
+fi
+
+# Recreate AppImage with appimagetool if JRE was added
+APPIMAGETOOL="$APPIMAGE_DIR/appimagetool-x86_64.AppImage"
+if [ "$JRE_AVAILABLE" = true ]; then
     if [ ! -f "$APPIMAGETOOL" ]; then
         echo "Downloading appimagetool..."
+        curl -L "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
+             -o "$APPIMAGETOOL" 2>/dev/null || \
         curl -L "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" \
              -o "$APPIMAGETOOL"
         chmod +x "$APPIMAGETOOL"
     fi
 
-    # Remove old AppImage and create new one with JRE
     echo ""
     echo "Recreating AppImage with JRE..."
-    rm -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage"
+    rm -f "$APPIMAGE_DIR"/*.AppImage
 
-    ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$APPIMAGE_DIR/j-micx-x86_64.AppImage"
-
-    echo ""
-    echo "JRE included in AppImage"
-    echo "AppImage size: $(du -h "$APPIMAGE_DIR/j-micx-x86_64.AppImage" | cut -f1)"
+    ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$APPIMAGE_DIR/J-micx-x86_64.AppImage"
 fi
 
-# Move AppImage to project root
-if [ -f "$APPIMAGE_DIR/j-micx-x86_64.AppImage" ]; then
-    mv "$APPIMAGE_DIR/j-micx-x86_64.AppImage" "$PROJECT_DIR/j-micx.AppImage"
+# Move/copy AppImage to project root
+CREATED_APPIMAGE="$(ls -1 "$APPIMAGE_DIR"/*.AppImage 2>/dev/null | head -n 1)"
+if [ -n "$CREATED_APPIMAGE" ] && [ -f "$CREATED_APPIMAGE" ]; then
+    cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/j-micx.AppImage"
+    cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/J-micx-x86_64.AppImage"
+    chmod +x "$PROJECT_DIR/j-micx.AppImage" "$PROJECT_DIR/J-micx-x86_64.AppImage"
     echo ""
     echo "=============================================="
     echo "AppImage created successfully!"
+    echo "Location: $PROJECT_DIR/J-micx-x86_64.AppImage"
     echo "Location: $PROJECT_DIR/j-micx.AppImage"
     echo "Size: $(du -h "$PROJECT_DIR/j-micx.AppImage" | cut -f1)"
     echo "=============================================="
