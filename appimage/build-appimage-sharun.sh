@@ -74,8 +74,8 @@ javac -version
 
 echo "=== 4/7 Compilar Audiosacre + Java Server + j-micx ==="
 make clean
-make -j1 java_server
-make -j"$(nproc)"
+make -j1 JAVAC="$JAVA_HOME/bin/javac" KEYTOOL="$JAVA_HOME/bin/keytool" java_server
+make -j"$(nproc)" JAVAC="$JAVA_HOME/bin/javac" KEYTOOL="$JAVA_HOME/bin/keytool"
 
 # 2. Servidor Java + Keystore JKS (compilado con el mismo Java 21 del AppImage)
 javac -cp java java/HttpsWsServer.java java/MicDevices.java java/HostServer.java java/HostServerPC.java
