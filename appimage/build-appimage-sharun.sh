@@ -148,7 +148,7 @@ ln -sfn ../share/j-micx AppDir/usr/share/j-micx
 # Empaquetar el mismo Java 21 usado para compilar (limpiando herramientas de desarrollo para ahorrar espacio)
 mkdir -p AppDir/usr/lib/jvm
 cp -r "$JDK_DIR" AppDir/usr/lib/jvm/jre
-rm -rf AppDir/usr/lib/jvm/jre/jmods AppDir/usr/lib/jvm/jre/include AppDir/usr/lib/jvm/jre/man AppDir/usr/lib/jvm/jre/lib/src.zip
+rm -rf AppDir/usr/lib/jvm/jre/jmods AppDir/usr/lib/jvm/jre/include AppDir/usr/lib/jvm/jre/man AppDir/usr/lib/jvm/jre/lib/src.zip AppDir/usr/lib/jvm/jre/legal
 rm -f AppDir/usr/lib/jvm/jre/bin/javac AppDir/usr/lib/jvm/jre/bin/javadoc AppDir/usr/lib/jvm/jre/bin/javap \
       AppDir/usr/lib/jvm/jre/bin/jpackage AppDir/usr/lib/jvm/jre/bin/jshell AppDir/usr/lib/jvm/jre/bin/jar \
       AppDir/usr/lib/jvm/jre/bin/jarsigner AppDir/usr/lib/jvm/jre/bin/jdeprscan AppDir/usr/lib/jvm/jre/bin/jdeps \
@@ -195,18 +195,34 @@ export OUTPATH OUTNAME UPINFO
 if [ "$PACKAGER" = "squashfs" ]; then
     d="$(find AppDir -name 'j-micx.desktop' -type f | head -n 1)"
     i="$(find AppDir -name 'j-micx.svg' -type f | head -n 1)"
+    p="$(find AppDir -name 'j-micx.png' -o -name 'logo.png' 2>/dev/null | head -n 1)"
     [ -n "$d" ] || { echo "FATAL: .desktop no desplegado" >&2; exit 1; }
 
+    # El estándar AppImage y appdir-lint.sh requieren EXACTAMENTE UN archivo .desktop en la raíz de AppDir
+    rm -f AppDir/*.desktop
     if [ "$d" != "AppDir/j-micx.desktop" ]; then
         ln -sf "$(realpath --relative-to=AppDir "$d")" AppDir/j-micx.desktop
     fi
-    ln -sf j-micx.desktop AppDir/J-micx.desktop
-    if [ -n "$i" ]; then
-        if [ "$i" != "AppDir/j-micx.svg" ]; then
-            ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/j-micx.svg
+
+    # Configurar icono y .DirIcon (preferir PNG para thumbnails según appdir-lint.sh)
+    if [ -n "$p" ]; then
+        if [ "$p" != "AppDir/j-micx.png" ]; then
+            ln -sf "$(realpath --relative-to=AppDir "$p")" AppDir/j-micx.png
         fi
-        ln -sf j-micx.svg AppDir/J-micx.svg
+        ln -sf "$(realpath --relative-to=AppDir "$p")" AppDir/.DirIcon
+    elif [ -n "$i" ]; then
         ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/.DirIcon
+    fi
+    if [ -n "$i" ] && [ "$i" != "AppDir/j-micx.svg" ]; then
+        ln -sf "$(realpath --relative-to=AppDir "$i")" AppDir/j-micx.svg
+    fi
+
+    # Validación preventiva de appdir-lint
+    desktop_count="$(ls -1 AppDir/*.desktop 2>/dev/null | wc -l)"
+    if [ "$desktop_count" -ne 1 ]; then
+        echo "FATAL: AppDir debe tener exactamente UN archivo .desktop en la raiz (encontrados: $desktop_count)" >&2
+        ls -la AppDir/*.desktop >&2
+        exit 1
     fi
 
     mkdir -p "$OUTPATH"
