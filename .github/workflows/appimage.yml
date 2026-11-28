@@ -1,0 +1,57 @@
+name: AnyLinux AppImage
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      packager:
+        description: 'Formato de empaquetado (squashfs para el catalogo oficial o appimage para dwarfs)'
+        required: true
+        default: 'squashfs'
+        type: choice
+        options:
+          - squashfs
+          - appimage
+
+permissions:
+  contents: write
+
+jobs:
+  build-appimage:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/pkgforge-dev/archlinux:latest
+      options: --privileged
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Mark workspace as safe for Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build AnyLinux AppImage (SquashFS Type-2)
+        env:
+          PACKAGER: ${{ inputs.packager || 'squashfs' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          sh ./appimage/build-appimage-sharun.sh
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: j-micx-AppImage
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Release AppImage
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.AppImage
+            dist/*.zsync
+          generate_release_notes: true

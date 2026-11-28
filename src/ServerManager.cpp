@@ -34,6 +34,19 @@ static std::string getExeDir() {
 
 // Helper to build Java classpath and resolve paths
 static void resolvePaths(const std::string& exeDir, std::string& cp, std::string& keystorePath, std::string& javaCmd) {
+    const char* envAppDir = getenv("APPDIR");
+    if (envAppDir && *envAppDir) {
+        std::string base = std::string(envAppDir);
+        std::string shareDir = (access((base + "/share/j-micx").c_str(), F_OK) == 0) ? (base + "/share/j-micx") : (base + "/usr/share/j-micx");
+        cp = shareDir + "/java";
+        keystorePath = shareDir + "/config/keystore.jks";
+        javaCmd = base + "/bin/java-wrapper";
+        if (access(javaCmd.c_str(), X_OK) != 0) {
+            javaCmd = "java";
+        }
+        return;
+    }
+
     bool isAppImage = (exeDir.find("/usr/bin") != std::string::npos ||
                        exeDir.find("/AppDir") != std::string::npos);
     if (isAppImage) {

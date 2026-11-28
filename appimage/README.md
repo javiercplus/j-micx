@@ -4,9 +4,10 @@ This directory contains the build script for creating a portable AppImage of j-m
 
 ## Files
 
-- `build-appimage.sh` - Main build script using linuxdeploy
+- `build-appimage-sharun.sh` - Modern build script using quick-sharun/sharun (SquashFS Type-2, portable glibc, compatible with appimage.github.io catalog)
+- `build-appimage.sh` - Legacy build script using linuxdeploy
 - `AppDir/` - Temporary AppDir structure (created during build)
-- `linuxdeploy-x86_64.AppImage` - linuxdeploy tool (downloaded automatically)
+- `linuxdeploy-x86_64.AppImage` - linuxdeploy tool (legacy)
 
 ## Building
 

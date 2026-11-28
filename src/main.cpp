@@ -98,13 +98,27 @@ static bool tryCreateGlWindow(GlWindowContext& out, int profileMask, int major, 
 }
 
 static std::string resolveBaseDir() {
+    const char* envAppDir = getenv("APPDIR");
+    if (envAppDir && *envAppDir) {
+        // AppDir root has share/j-micx (or usr/share/j-micx)
+        std::string candidate = std::string(envAppDir) + "/share/j-micx";
+        if (access(candidate.c_str(), F_OK) == 0) return candidate;
+        candidate = std::string(envAppDir) + "/usr/share/j-micx";
+        if (access(candidate.c_str(), F_OK) == 0) return candidate;
+    }
+
     char exePath[PATH_MAX];
     ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
     if (len != -1) {
         exePath[len] = '\0';
         std::string dir(dirname(exePath));
         bool isAppImage = (dir.find("/usr/bin") != std::string::npos ||
-                           dir.find("/AppDir") != std::string::npos);
+                           dir.find("/AppDir") != std::string::npos ||
+                           dir.find("/bin") != std::string::npos);
+        if (isAppImage) {
+            std::string candidate = dir + "/../share/j-micx";
+            if (access(candidate.c_str(), F_OK) == 0) return candidate;
+        }
         return isAppImage ? (dir + "/../share/j-micx") : (dir + "/..");
     }
     printf("[WARN] Could not resolve executable path via /proc/self/exe, using relative path\n");
