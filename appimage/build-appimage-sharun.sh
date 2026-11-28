@@ -5,7 +5,7 @@
 # - glibc + ld-linux propios empaquetados por sharun (corre en cualquier distro)
 # - Runtime estatico oficial Tipo-2 (pasa check-libc.sh: Self-Contained=true)
 # - Compresion gzip (compatible con el montador squashfuse del catalogo)
-# - JRE portable embebido (Eclipse Temurin) + Audiosacre (Zig)
+# - Java 21 portable embebido (Eclipse Temurin) + Audiosacre (Zig)
 #
 # REGLAS:
 #  - Compilar en contenedor Arch Linux (ghcr.io/pkgforge-dev/archlinux:latest).
@@ -39,15 +39,14 @@ $SUDO pacman -Syu --noconfirm \
     base-devel git curl wget cmake clang ninja patchelf zsync ccache \
     xorg-server-xvfb dbus libglvnd mesa openssl \
     sdl2 sdl2_image qrencode \
-    pipewire alsa-lib libpulse jack2 \
-    jdk-openjdk
+    pipewire alsa-lib libpulse jack2
 
 echo "=== 2/7 Paquetes debloated (Mesa sin LLVM masivo, etc.) ==="
 wget --retry-connrefused --tries=30 "$DEBLOAT_URL" -O ./get-debloated-pkgs.sh
 chmod +x ./get-debloated-pkgs.sh
 ./get-debloated-pkgs.sh --add-common --add-mesa --prefer-nano
 
-echo "=== 3/7 Zig para Audiosacre ==="
+echo "=== 3/7 Zig y Java 21 (Eclipse Temurin) ==="
 if ! command -v zig >/dev/null 2>&1; then
     ZIG_DIR="zig-$ARCH-linux-$ZIG_VER"
     ZIG_TAR="$ZIG_DIR.tar.xz"
@@ -59,6 +58,20 @@ if ! command -v zig >/dev/null 2>&1; then
 fi
 zig version
 
+JDK_DIR="$ROOT/build/jdk21"
+if [ ! -x "$JDK_DIR/bin/javac" ]; then
+    mkdir -p "$JDK_DIR"
+    echo "Descargando OpenJDK 21 (Eclipse Temurin)..."
+    JDK_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.2%2B13/OpenJDK21U-jdk_x64_linux_hotspot_21.0.2_13.tar.gz"
+    wget --retry-connrefused --tries=10 -q "$JDK_URL" -O jdk.tar.gz
+    tar -xzf jdk.tar.gz -C "$JDK_DIR" --strip-components=1
+    rm -f jdk.tar.gz
+fi
+export JAVA_HOME="$JDK_DIR"
+export PATH="$JAVA_HOME/bin:$PATH"
+java -version
+javac -version
+
 echo "=== 4/7 Compilar Audiosacre + Java Server + j-micx ==="
 # 1. Audiosacre (Zig)
 (
@@ -66,7 +79,7 @@ echo "=== 4/7 Compilar Audiosacre + Java Server + j-micx ==="
     zig build -Doptimize=ReleaseFast || zig build
 )
 
-# 2. Servidor Java + Keystore JKS
+# 2. Servidor Java + Keystore JKS (compilado con el mismo Java 21 del AppImage)
 javac -cp java java/HttpsWsServer.java java/MicDevices.java java/HostServer.java java/HostServerPC.java
 if [ ! -f config/keystore.jks ]; then
     openssl pkcs12 -export -legacy -in config/cert.pem -inkey config/key.pem -out config/keystore.p12 -name jmic -password pass:password
@@ -133,24 +146,21 @@ fi
 # shellcheck disable=SC2086
 ./quick-sharun $BINS
 
-echo "=== 6b/7 Empaquetar JRE Portable y datos extra ==="
+echo "=== 6b/7 Empaquetar Java 21 Portable y datos extra ==="
 mkdir -p AppDir/share/j-micx
 cp -rn /usr/share/j-micx/. AppDir/share/j-micx/
 mkdir -p AppDir/usr/share
 ln -sfn ../share/j-micx AppDir/usr/share/j-micx
 
-# Descargar Eclipse Temurin JRE portable si no existe
-JRE_DIR="build/jre"
-if [ ! -d "$JRE_DIR" ] || [ ! -x "$JRE_DIR/bin/java" ]; then
-    mkdir -p "$JRE_DIR"
-    echo "Descargando OpenJDK JRE 21..."
-    JRE_URL="https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.2%2B13/OpenJDK21U-jre_x64_linux_hotspot_21.0.2_13.tar.gz"
-    wget --retry-connrefused --tries=10 -q "$JRE_URL" -O jre.tar.gz
-    tar -xzf jre.tar.gz -C "$JRE_DIR" --strip-components=1
-    rm -f jre.tar.gz
-fi
+# Empaquetar el mismo Java 21 usado para compilar (limpiando herramientas de desarrollo para ahorrar espacio)
 mkdir -p AppDir/usr/lib/jvm
-cp -r "$JRE_DIR" AppDir/usr/lib/jvm/jre
+cp -r "$JDK_DIR" AppDir/usr/lib/jvm/jre
+rm -rf AppDir/usr/lib/jvm/jre/jmods AppDir/usr/lib/jvm/jre/include AppDir/usr/lib/jvm/jre/man AppDir/usr/lib/jvm/jre/lib/src.zip
+rm -f AppDir/usr/lib/jvm/jre/bin/javac AppDir/usr/lib/jvm/jre/bin/javadoc AppDir/usr/lib/jvm/jre/bin/javap \
+      AppDir/usr/lib/jvm/jre/bin/jpackage AppDir/usr/lib/jvm/jre/bin/jshell AppDir/usr/lib/jvm/jre/bin/jar \
+      AppDir/usr/lib/jvm/jre/bin/jarsigner AppDir/usr/lib/jvm/jre/bin/jdeprscan AppDir/usr/lib/jvm/jre/bin/jdeps \
+      AppDir/usr/lib/jvm/jre/bin/jlink AppDir/usr/lib/jvm/jre/bin/jmod AppDir/usr/lib/jvm/jre/bin/jhsdb \
+      AppDir/usr/lib/jvm/jre/bin/jdb AppDir/usr/lib/jvm/jre/bin/jconsole AppDir/usr/lib/jvm/jre/bin/jstat*
 
 # Wrapper inteligente para java (JRE autocontenido o fallback al sistema)
 cat > AppDir/bin/java-wrapper <<'EOF'
