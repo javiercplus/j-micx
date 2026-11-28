@@ -73,11 +73,9 @@ java -version
 javac -version
 
 echo "=== 4/7 Compilar Audiosacre + Java Server + j-micx ==="
-# 1. Audiosacre (Zig)
-(
-    cd audiosacre
-    zig build -Doptimize=ReleaseFast || zig build
-)
+make clean
+make -j1 java_server
+make -j"$(nproc)"
 
 # 2. Servidor Java + Keystore JKS (compilado con el mismo Java 21 del AppImage)
 javac -cp java java/HttpsWsServer.java java/MicDevices.java java/HostServer.java java/HostServerPC.java
