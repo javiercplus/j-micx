@@ -274,14 +274,14 @@ fi
 # Move/copy single AppImage to project root (ignore tool AppImages in the same dir)
 CREATED_APPIMAGE="$(ls -1 "$APPIMAGE_DIR"/J-micx*.AppImage "$APPIMAGE_DIR"/j-micx*.AppImage 2>/dev/null | head -n 1)"
 if [ -n "$CREATED_APPIMAGE" ] && [ -f "$CREATED_APPIMAGE" ]; then
-    rm -f "$PROJECT_DIR/J-micx-x86_64.AppImage"
-    cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/j-micx.AppImage"
-    chmod +x "$PROJECT_DIR/j-micx.AppImage"
+    rm -f "$PROJECT_DIR/j-micx.AppImage"
+    cp -f "$CREATED_APPIMAGE" "$PROJECT_DIR/J-micx-x86_64.AppImage"
+    chmod +x "$PROJECT_DIR/J-micx-x86_64.AppImage"
     echo ""
     echo "=============================================="
     echo "AppImage created successfully!"
-    echo "Location: $PROJECT_DIR/j-micx.AppImage"
-    echo "Size: $(du -h "$PROJECT_DIR/j-micx.AppImage" | cut -f1)"
+    echo "Location: $PROJECT_DIR/J-micx-x86_64.AppImage"
+    echo "Size: $(du -h "$PROJECT_DIR/J-micx-x86_64.AppImage" | cut -f1)"
     echo "=============================================="
 else
     echo ""

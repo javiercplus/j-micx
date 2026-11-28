@@ -267,7 +267,7 @@ appimage:
 	./appimage/build-appimage.sh
 	@echo ""
 	@echo "AppImage build complete!"
-	@echo "Run with: ./j-micx.AppImage"
+	@echo "Run with: ./J-micx-x86_64.AppImage"
 
 appimage-sharun:
 	@echo "Building AppImage (quick-sharun AnyLinux)..."
@@ -300,5 +300,5 @@ help:
 	@echo "  make appimage           - Build AppImage package"
 	@echo "  make PREFIX=/opt/local  - Build with custom prefix"
 	@echo "  make install            - Build and install"
-	@echo "  ./j-micx.AppImage       - Run AppImage"
+	@echo "  ./J-micx-x86_64.AppImage - Run AppImage"
 	@echo "=============================================="
