@@ -1,30 +1,24 @@
 import java.io.*;
 import java.net.*;
-import java.nio.ByteBuffer;
 import java.security.*;
 import javax.net.ssl.*;
-import com.sun.net.httpserver.*;
-import org.java_websocket.server.DefaultSSLWebSocketServerFactory;
-import org.java_websocket.server.WebSocketServer;
-import org.java_websocket.WebSocket;
-import org.java_websocket.handshake.ClientHandshake;
 
 public class HostServer {
 
     private static final int HTTP_PORT = 8443;
-    private static final int WS_PORT = 8444;
 
-    // Simple HTML page for mobile audio streaming
+    // Simple HTML page for mobile audio streaming (compatible with Firefox & Chromium)
     private static final String HTML_PAGE = "<!DOCTYPE html>\n" +
         "<html>\n" +
         "<head>\n" +
+        "    <meta charset=\"UTF-8\">\n" +
         "    <title>j-micx</title>\n" +
         "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
         "    <style>\n" +
-        "        body { font-family: sans-serif; text-align: center; padding: 50px; background: #121212; color: #eee; }\n" +
+        "        body { font-family: sans-serif; text-align: center; padding: 50px 20px; background: #121212; color: #eee; }\n" +
         "        button { padding: 20px 40px; font-size: 22px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 15px; }\n" +
         "        .stop { background: #dc3545; }\n" +
-        "        .status { margin-top: 20px; font-size: 14px; color: #aaa; }\n" +
+        "        .status { margin-top: 20px; font-size: 14px; color: #aaa; word-break: break-word; }\n" +
         "    </style>\n" +
         "</head>\n" +
         "<body>\n" +
@@ -33,10 +27,11 @@ public class HostServer {
         "    <div id=\"status\" class=\"status\">Ready</div>\n" +
         "\n" +
         "    <script>\n" +
-        "        let socket;\n" +
-        "        let audioContext;\n" +
-        "        let mediaStream;\n" +
-        "        let processor;\n" +
+        "        let socket = null;\n" +
+        "        let audioContext = null;\n" +
+        "        let mediaStream = null;\n" +
+        "        let processor = null;\n" +
+        "        let silentGain = null;\n" +
         "        let isRecording = false;\n" +
         "        let wakeLock = null;\n" +
         "\n" +
@@ -49,71 +44,129 @@ public class HostServer {
         "        }\n" +
         "\n" +
         "        function releaseWakeLock() {\n" +
-        "            if (wakeLock) { wakeLock.release(); wakeLock = null; }\n" +
+        "            if (wakeLock) {\n" +
+        "                try { wakeLock.release(); } catch (err) {}\n" +
+        "                wakeLock = null;\n" +
+        "            }\n" +
         "        }\n" +
         "\n" +
         "        async function toggleMic() {\n" +
         "            if (!isRecording) { await startStreaming(); }\n" +
-        "            else { stopStreaming(); }\n" +
+        "            else { stopStreaming(false); }\n" +
         "        }\n" +
         "\n" +
         "        async function startStreaming() {\n" +
         "            try {\n" +
-        "                statusLog(\"Loading...\");\n" +
+        "                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {\n" +
+        "                    statusLog('Error: Microphone API requires HTTPS.');\n" +
+        "                    return;\n" +
+        "                }\n" +
+        "                statusLog('Loading...');\n" +
+        "\n" +
+        "                // Create and resume AudioContext directly inside the user click gesture\n" +
+        "                // using the device native sample rate (Firefox throws NotSupportedError\n" +
+        "                // if AudioContext sampleRate differs from MediaStream sampleRate).\n" +
+        "                const AudioCtx = window.AudioContext || window.webkitAudioContext;\n" +
+        "                audioContext = new AudioCtx();\n" +
+        "                if (audioContext.state === 'suspended') {\n" +
+        "                    await audioContext.resume();\n" +
+        "                }\n" +
+        "\n" +
         "                await requestWakeLock();\n" +
-        "                mediaStream = await navigator.mediaDevices.getUserMedia({\n" +
-        "                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0 }\n" +
-        "                });\n" +
-        "                statusLog(\"Connecting...\");\n" +
-        "                const wsUrl = 'wss://' + window.location.hostname + ':" + WS_PORT + "/ws';\n" +
+        "                try {\n" +
+        "                    mediaStream = await navigator.mediaDevices.getUserMedia({\n" +
+        "                        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }\n" +
+        "                    });\n" +
+        "                } catch (constraintErr) {\n" +
+        "                    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });\n" +
+        "                }\n" +
+        "\n" +
+        "                statusLog('Connecting...');\n" +
+        "                const sampleRate = Math.round(audioContext.sampleRate || 44100);\n" +
+        "                const wsProto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';\n" +
+        "                const wsUrl = wsProto + window.location.host + '/ws?rate=' + sampleRate;\n" +
         "                socket = new WebSocket(wsUrl);\n" +
         "                socket.binaryType = 'arraybuffer';\n" +
         "\n" +
         "                socket.onopen = async () => {\n" +
-        "                    statusLog(\"Streaming...\");\n" +
-        "                    document.getElementById('btn').innerText = \"Stop\";\n" +
-        "                    document.getElementById('btn').classList.add('stop');\n" +
-        "                    isRecording = true;\n" +
-        "                    audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });\n" +
-        "                    const source = audioContext.createMediaStreamSource(mediaStream);\n" +
-        "                    processor = audioContext.createScriptProcessor(2048, 1, 1);\n" +
-        "                    source.connect(processor);\n" +
-        "                    processor.connect(audioContext.destination);\n" +
-        "                    processor.onaudioprocess = (e) => {\n" +
-        "                        if (socket.readyState === WebSocket.OPEN) {\n" +
-        "                            const inputData = e.inputBuffer.getChannelData(0);\n" +
-        "                            const l = inputData.length;\n" +
-        "                            const buffer = new Int16Array(l);\n" +
-        "                            for (let i = 0; i < l; i++) {\n" +
-        "                                let s = Math.max(-1, Math.min(1, inputData[i]));\n" +
-        "                                buffer[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;\n" +
-        "                            }\n" +
-        "                            socket.send(buffer.buffer);\n" +
+        "                    try {\n" +
+        "                        if (audioContext && audioContext.state === 'suspended') {\n" +
+        "                            await audioContext.resume();\n" +
         "                        }\n" +
-        "                    };\n" +
+        "                        const source = audioContext.createMediaStreamSource(mediaStream);\n" +
+        "                        processor = audioContext.createScriptProcessor(2048, 1, 1);\n" +
+        "                        silentGain = audioContext.createGain();\n" +
+        "                        silentGain.gain.value = 0;\n" +
+        "                        source.connect(processor);\n" +
+        "                        processor.connect(silentGain);\n" +
+        "                        silentGain.connect(audioContext.destination);\n" +
+        "                        processor.onaudioprocess = (e) => {\n" +
+        "                            if (socket && socket.readyState === WebSocket.OPEN) {\n" +
+        "                                const inputData = e.inputBuffer.getChannelData(0);\n" +
+        "                                const l = inputData.length;\n" +
+        "                                const buffer = new Int16Array(l);\n" +
+        "                                for (let i = 0; i < l; i++) {\n" +
+        "                                    let s = Math.max(-1, Math.min(1, inputData[i]));\n" +
+        "                                    buffer[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;\n" +
+        "                                }\n" +
+        "                                socket.send(buffer.buffer);\n" +
+        "                            }\n" +
+        "                        };\n" +
+        "                        isRecording = true;\n" +
+        "                        document.getElementById('btn').innerText = 'Stop';\n" +
+        "                        document.getElementById('btn').classList.add('stop');\n" +
+        "                        statusLog('Streaming (' + sampleRate + ' Hz)...');\n" +
+        "                    } catch (err) {\n" +
+        "                        statusLog('Audio error: ' + err.message);\n" +
+        "                        stopStreaming(true);\n" +
+        "                    }\n" +
         "                };\n" +
-        "                socket.onclose = () => { statusLog(\"Connection closed\"); stopStreaming(); };\n" +
-        "                socket.onerror = (e) => { \n" +
-        "                    statusLog(\"Connection error\"); \n" +
-        "                    document.getElementById('status').innerHTML = 'Stream error. <a href=\"https://' + window.location.hostname + ':" + WS_PORT + "/\" target=\"_blank\">Click here to authorize the Secure Audio Port</a>, then return and click Start again.';\n" +
-        "                    stopStreaming(); \n" +
+        "                socket.onclose = () => {\n" +
+        "                    statusLog('Connection closed');\n" +
+        "                    stopStreaming(true);\n" +
+        "                };\n" +
+        "                socket.onerror = () => {\n" +
+        "                    statusLog('WebSocket connection error. Reload the page and accept the certificate.');\n" +
+        "                    stopStreaming(true);\n" +
         "                };\n" +
         "            } catch (err) {\n" +
-        "                alert('Error: ' + err.message);\n" +
-        "                releaseWakeLock();\n" +
+        "                statusLog('Error: ' + err.message);\n" +
+        "                stopStreaming(true);\n" +
         "            }\n" +
         "        }\n" +
         "\n" +
-        "        function stopStreaming() {\n" +
-        "            if (processor) processor.disconnect();\n" +
-        "            if (audioContext) audioContext.close();\n" +
-        "            if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());\n" +
-        "            if (socket) socket.close();\n" +
+        "        function stopStreaming(keepStatus) {\n" +
+        "            if (processor) {\n" +
+        "                try { processor.disconnect(); } catch (e) {}\n" +
+        "                processor.onaudioprocess = null;\n" +
+        "                processor = null;\n" +
+        "            }\n" +
+        "            if (silentGain) {\n" +
+        "                try { silentGain.disconnect(); } catch (e) {}\n" +
+        "                silentGain = null;\n" +
+        "            }\n" +
+        "            if (audioContext) {\n" +
+        "                const ctx = audioContext;\n" +
+        "                audioContext = null;\n" +
+        "                try { ctx.close(); } catch (e) {}\n" +
+        "            }\n" +
+        "            if (mediaStream) {\n" +
+        "                mediaStream.getTracks().forEach(track => track.stop());\n" +
+        "                mediaStream = null;\n" +
+        "            }\n" +
+        "            if (socket) {\n" +
+        "                const s = socket;\n" +
+        "                socket = null;\n" +
+        "                s.onopen = s.onclose = s.onerror = s.onmessage = null;\n" +
+        "                try { s.close(); } catch (e) {}\n" +
+        "            }\n" +
         "            releaseWakeLock();\n" +
         "            isRecording = false;\n" +
-        "            document.getElementById('btn').innerText = \"Start\";\n" +
+        "            document.getElementById('btn').innerText = 'Start';\n" +
         "            document.getElementById('btn').classList.remove('stop');\n" +
-        "            statusLog(\"Stopped\");\n" +
+        "            if (!keepStatus) {\n" +
+        "                statusLog('Stopped');\n" +
+        "            }\n" +
         "        }\n" +
         "\n" +
         "        function statusLog(msg) { document.getElementById('status').innerText = msg; }\n" +
@@ -139,7 +192,7 @@ public class HostServer {
         TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
         tmf.init(ks);
 
-        SSLContext sslContext = SSLContext.getInstance("TLSv1.3");
+        SSLContext sslContext = SSLContext.getInstance("TLS");
         sslContext.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
         return sslContext;
     }
@@ -161,98 +214,77 @@ public class HostServer {
         Runtime.getRuntime().addShutdownHook(new Thread(MicDevices::cleanup));
 
         SSLContext sslContext = createSSLContext();
-        String serverURL = "https://" + getLocalIP() + ":" + HTTP_PORT + "/";
 
-        // 1. Setup pure HTTPS Server for serving HTML
-        HttpsServer httpsServer = HttpsServer.create(new InetSocketAddress(HTTP_PORT), 0);
-        httpsServer.setHttpsConfigurator(new HttpsConfigurator(sslContext));
+        HttpsWsServer server = new HttpsWsServer(
+            HTTP_PORT,
+            sslContext,
+            path -> HTML_PAGE,
+            new HttpsWsServer.WsHandler() {
+                private final java.util.concurrent.ConcurrentMap<HttpsWsServer.WsConnection, Process> processes =
+                    new java.util.concurrent.ConcurrentHashMap<>();
+                private final java.util.concurrent.ConcurrentMap<HttpsWsServer.WsConnection, OutputStream> outputs =
+                    new java.util.concurrent.ConcurrentHashMap<>();
 
-        // Serve main HTML page
-        httpsServer.createContext("/", exchange -> {
-            byte[] response = HTML_PAGE.getBytes("UTF-8");
-            exchange.getResponseHeaders().set("Content-Type", "text/html");
-            exchange.sendResponseHeaders(200, response.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(response);
-            }
-        });
-
-        httpsServer.setExecutor(null);
-        httpsServer.start();
-
-        // 2. Setup Secure WebSocket Server for Binary Audio
-        WebSocketServer wsServer = new WebSocketServer(new InetSocketAddress(WS_PORT)) {
-            private Process paplayProcess = null;
-            private OutputStream paplayInput = null;
-
-            @Override
-            public void onOpen(WebSocket conn, ClientHandshake handshake) {
-                System.out.println("Client connected (WebSocket).");
-                try {
-                    String[] cmd = {
-                        "ffmpeg",
-                        "-hide_banner",
-                        "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
-                        "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
-                        "-ar", "44100",          // Input sample rate (44.1 kHz, matching the JS client)
-                        "-ac", "1",              // Mono (1 channel)
-                        "-i", "-",               // Read from stdin (standard input)
-                        "-f", "pulse",           // Force output to PulseAudio/PipeWire
-                        "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
-                        "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
-                    };
-                    paplayProcess = new ProcessBuilder(cmd).start();
-                    paplayInput = paplayProcess.getOutputStream();
-                } catch (IOException e) {
-                    System.err.println("Failed to start ffmpeg: " + e.getMessage());
-                }
-            }
-
-            @Override
-            public void onClose(WebSocket conn, int code, String reason, boolean remote) {
-                System.out.println("Client disconnected.");
-                if (paplayProcess != null) {
-                    paplayProcess.destroy();
-                }
-                if (paplayInput != null) {
-                    try { paplayInput.close(); } catch (Exception ignored) {}
-                }
-            }
-
-            @Override
-            public void onMessage(WebSocket conn, String message) {
-                // Not used
-            }
-
-            @Override
-            public void onMessage(WebSocket conn, ByteBuffer message) {
-                if (paplayInput != null) {
+                @Override
+                public void onOpen(HttpsWsServer.WsConnection conn) {
+                    int rate = HttpsWsServer.parseQueryRate(conn.getResource(), 44100);
+                    System.out.println("Client connected (WebSocket, " + rate + " Hz).");
                     try {
-                        byte[] bytes = new byte[message.remaining()];
-                        message.get(bytes);
-                        paplayInput.write(bytes);
-                        paplayInput.flush();
+                        String[] cmd = {
+                            "ffmpeg",
+                            "-hide_banner",
+                            "-loglevel", "error",    // Avoid flooding the console with ffmpeg logs
+                            "-f", "s16le",           // Input format: PCM 16-bit little-endian (sent by the JS client)
+                            "-ar", String.valueOf(rate), // Match the phone's native sample rate
+                            "-ac", "1",              // Mono (1 channel)
+                            "-i", "-",               // Read from stdin (standard input)
+                            "-f", "pulse",           // Force output to PulseAudio/PipeWire
+                            "-d", MicDevices.MIC_SINK, // Target the null sink explicitly (not the default sink)
+                            "j-micx-phone-mic"        // Stream label (cosmetic name in pavucontrol)
+                        };
+                        Process proc = new ProcessBuilder(cmd).start();
+                        processes.put(conn, proc);
+                        outputs.put(conn, proc.getOutputStream());
                     } catch (IOException e) {
-                        System.err.println("Error writing to ffmpeg: " + e.getMessage());
+                        System.err.println("Failed to start ffmpeg: " + e.getMessage());
                     }
                 }
+
+                @Override
+                public void onBinary(HttpsWsServer.WsConnection conn, byte[] data) {
+                    OutputStream out = outputs.get(conn);
+                    if (out != null) {
+                        try {
+                            out.write(data);
+                            out.flush();
+                        } catch (IOException e) {
+                            System.err.println("Error writing to ffmpeg: " + e.getMessage());
+                        }
+                    }
+                }
+
+                @Override
+                public void onClose(HttpsWsServer.WsConnection conn) {
+                    System.out.println("Client disconnected.");
+                    OutputStream out = outputs.remove(conn);
+                    if (out != null) {
+                        try { out.close(); } catch (Exception ignored) {}
+                    }
+                    Process proc = processes.remove(conn);
+                    if (proc != null) {
+                        proc.destroy();
+                    }
+                }
+
+                @Override
+                public void onError(HttpsWsServer.WsConnection conn, Exception ex) {
+                    System.err.println("WebSocket Error: " + ex.getMessage());
+                }
             }
+        );
 
-            @Override
-            public void onError(WebSocket conn, Exception ex) {
-                System.err.println("WebSocket Error: " + ex.getMessage());
-            }
+        server.start();
 
-            @Override
-            public void onStart() {
-                // Done
-            }
-        };
-
-        wsServer.setWebSocketFactory(new DefaultSSLWebSocketServerFactory(sslContext));
-        wsServer.start();
-
-        // Output Status
         String ip = getLocalIP();
         System.out.println("\n==================================================");
         System.out.println("  SERVER READY");

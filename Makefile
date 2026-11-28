@@ -167,13 +167,13 @@ java_server: $(JAVA_DIR)/HostServer.class $(JAVA_DIR)/HostServerPC.class $(CONFI
 	@echo "  - HostServer.class: Mic only (original)"
 	@echo "  - HostServerPC.class: Mic + PC audio (new)"
 
-$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
+$(JAVA_DIR)/HostServer.class: $(JAVA_DIR)/HostServer.java $(JAVA_DIR)/HttpsWsServer.java $(JAVA_DIR)/MicDevices.java
 	@echo "Compiling Java server (mic only)..."
-	$(JAVAC) -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServer.java
+	$(JAVAC) -cp $(JAVA_DIR) $(JAVA_DIR)/HttpsWsServer.java $(JAVA_DIR)/MicDevices.java $(JAVA_DIR)/HostServer.java
 
-$(JAVA_DIR)/HostServerPC.class: $(JAVA_DIR)/HostServerPC.java $(JAVA_DIR)/Java-WebSocket-1.5.3.jar $(JAVA_DIR)/slf4j-api-1.7.36.jar
+$(JAVA_DIR)/HostServerPC.class: $(JAVA_DIR)/HostServerPC.java $(JAVA_DIR)/HttpsWsServer.java $(JAVA_DIR)/MicDevices.java
 	@echo "Compiling Java server (PC audio sharing)..."
-	$(JAVAC) -cp $(JAVA_DIR):$(JAVA_DIR)/Java-WebSocket-1.5.3.jar:$(JAVA_DIR)/slf4j-api-1.7.36.jar $(JAVA_DIR)/HostServerPC.java
+	$(JAVAC) -cp $(JAVA_DIR) $(JAVA_DIR)/HttpsWsServer.java $(JAVA_DIR)/MicDevices.java $(JAVA_DIR)/HostServerPC.java
 
 $(CONFIG_DIR)/keystore.jks: $(CONFIG_DIR)/cert.pem $(CONFIG_DIR)/key.pem
 	@echo "Generating Java Keystore (JKS) from PEM..."

@@ -150,9 +150,7 @@
 
             # Install Java files
             cp java/*.jar $out/share/j-micx/java/ || true
-            if [ -f java/HostServer.class ]; then
-              cp java/HostServer.class $out/share/j-micx/java/
-            fi
+            cp java/*.class $out/share/j-micx/java/ || true
 
             # Install config files
             cp config/cert.pem $out/share/j-micx/config/ 2>/dev/null || true
