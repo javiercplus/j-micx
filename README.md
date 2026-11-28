@@ -1,6 +1,9 @@
-# j-micx
 <img width="93" height="93" alt="logo" src="https://github.com/user-attachments/assets/a877376c-78f5-42eb-bcf4-09b03c3b2975" />
 
+# j-micx
+
+
+### Screenshot
 
 <img width="619" height="596" alt="image" src="https://github.com/user-attachments/assets/98f701b7-d7d6-4951-a172-97ab6fd77464" />
 
