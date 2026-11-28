@@ -86,7 +86,7 @@ all: $(BIN_DIR)/$(EXE) java_server audiosacre copy_resources copy_java_to_bin co
 $(BIN_DIR)/$(EXE): $(OBJS) | $(BIN_DIR)
 	$(CXX) -o $@ $(OBJS) $(CXXFLAGS) $(LIBS)
 
-$(BUILD_DIR)/main.o: src/main.cpp | $(BUILD_DIR)
+$(BUILD_DIR)/main.o: src/main.cpp include/TrayManager.h include/SingleInstance.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/DeviceManager.o: src/DeviceManager.cpp | $(BUILD_DIR)

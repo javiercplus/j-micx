@@ -15,6 +15,7 @@
 #include "AdbManager.h"
 #include "QRCode.h"
 #include "TrayManager.h"
+#include "SingleInstance.h"
 #include <vector>
 #include <string>
 #include <unistd.h>
@@ -277,6 +278,14 @@ void SetupMaterialDarkStyle() {
 
 int main(int, char**)
 {
+    // Prevent running multiple instances of j-micx at the same time.
+    // If already running (e.g. minimized in the system tray), signal it to show its window.
+    SingleInstance singleInstance;
+    if (!singleInstance.acquire("j-micx")) {
+        printf("[INFO] J-micx Manager is already running. Bringing existing window to front.\n");
+        return 0;
+    }
+
     // Install signal handlers for better crash debugging
     installSignalHandlers();
 
@@ -533,6 +542,11 @@ int main(int, char**)
 
     bool done = false;
     while (!done && !g_quitRequested) {
+        // Restore window if a second instance was launched
+        if (singleInstance.pollShowRequest()) {
+            showFromTray();
+        }
+
         // Process D-Bus system tray events (blocks up to 50ms when hidden to keep CPU near 0%)
         trayManager.poll(windowHidden ? 50 : 0);
 
@@ -1079,7 +1093,7 @@ int main(int, char**)
 
                 ImGui::TextColored(COL_LAVENDER, "Version:");
                 ImGui::SameLine();
-                ImGui::TextColored(COL_SUBTEXT, "1.2.6");
+                ImGui::TextColored(COL_SUBTEXT, "1.3.0");
                 ImGui::Separator();
                 ImGui::Spacing();
 

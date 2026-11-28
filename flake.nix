@@ -91,7 +91,7 @@
       {
         packages.default = pkgs.stdenv.mkDerivation {
           pname = "j-micx";
-          version = "1.0.0";
+          version = "1.3.0";
 
           src = pkgs.lib.cleanSourceWith {
             src = self;
