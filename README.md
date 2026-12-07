@@ -57,6 +57,6 @@ sudo usermod -aG plugdev $USER
 ## License
 
 - **HostServer (Java)**: BSD 3-Clause License
-- **j-micx (GUI, Drivers, Tools)**: WTFPL v2
+- **j-micx (GUI, Drivers, Tools)**: [WTFPL-BABE](https://dl.javierc.online/wtfpl-babe/WTFPL-BABE-READ.txt)
 
 Copyright (C) 2026 JavierC
